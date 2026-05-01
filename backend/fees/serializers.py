@@ -8,6 +8,7 @@ class FeeStructureSerializer(serializers.ModelSerializer):
     class Meta:
         model = FeeStructure
         fields = "__all__"
+        read_only_fields = ["id", "total"]
 
 
 class PaymentSerializer(serializers.ModelSerializer):
@@ -18,3 +19,4 @@ class PaymentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Payment
         fields = "__all__"
+        read_only_fields = ["id", "created_at", "updated_at"]

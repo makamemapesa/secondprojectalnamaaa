@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from django.contrib.auth.models import User
-from .models import UserProfile, SchoolSettings, Notification, AuditLog
+from .models import UserProfile, SchoolSettings, Notification, AuditLog, TeamMember, CEOMessage, Fundraiser, Donation
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
@@ -11,12 +11,29 @@ class UserProfileSerializer(serializers.ModelSerializer):
 
 class UserSerializer(serializers.ModelSerializer):
     role = serializers.CharField(source="profile.role", read_only=True)
+    parent_info = serializers.SerializerMethodField()
     last_login = serializers.DateTimeField(read_only=True)
 
     class Meta:
         model = User
-        fields = ["id", "username", "first_name", "last_name", "email", "role", "is_active", "last_login"]
+        fields = ["id", "username", "first_name", "last_name", "email", "role", "parent_info", "is_active", "last_login"]
         read_only_fields = ["last_login"]
+
+    def get_parent_info(self, obj):
+        guardian = obj.guardian_records.order_by("-id").first()
+        if guardian:
+            return {
+                "full_name": guardian.full_name,
+                "relationship": guardian.relationship,
+                "phone": guardian.phone,
+                "email": guardian.email,
+                "occupation": guardian.occupation,
+                "office_address": guardian.office_address,
+                "home_address": guardian.home_address,
+                "emergency_contact_name": guardian.emergency_contact_name,
+                "emergency_contact_phone": guardian.emergency_contact_phone,
+            }
+        return None
 
 
 class UserCreateSerializer(serializers.ModelSerializer):
@@ -24,16 +41,33 @@ class UserCreateSerializer(serializers.ModelSerializer):
         choices=UserProfile.ROLE_CHOICES,
         write_only=True,
     )
-    password = serializers.CharField(write_only=True, min_length=6)
+    password = serializers.CharField(write_only=True, min_length=8)
+    parent_guardian_id = serializers.IntegerField(required=False, allow_null=True, write_only=True)
 
     class Meta:
         model = User
-        fields = ["first_name", "last_name", "email", "password", "role"]
+        fields = ["first_name", "last_name", "email", "password", "role", "parent_guardian_id"]
+
+    def validate_email(self, value):
+        if User.objects.filter(username=value).exists():
+            raise serializers.ValidationError("Unable to create account. Please try again.")
+        return value
+
+    def validate_password(self, value):
+        """Validate password meets Django's complexity requirements."""
+        from django.contrib.auth.password_validation import validate_password
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        try:
+            validate_password(value)
+        except DjangoValidationError as e:
+            raise serializers.ValidationError(list(e.messages))
+        return value
 
     def create(self, validated_data):
         role = validated_data.pop("role")
         password = validated_data.pop("password")
-        email = validated_data["email"]
+        email = validated_data.pop("email")
+        parent_guardian_id = validated_data.pop("parent_guardian_id", None)
         user = User.objects.create_user(
             username=email,
             email=email,
@@ -41,34 +75,167 @@ class UserCreateSerializer(serializers.ModelSerializer):
             **validated_data,
         )
         UserProfile.objects.create(user=user, role=role)
+        if parent_guardian_id:
+            from students.models import ParentGuardian
+            pg = ParentGuardian.objects.filter(pk=parent_guardian_id, user__isnull=True).first()
+            if pg:
+                # Link ALL unlinked guardians with the same phone (same parent, multiple children)
+                ParentGuardian.objects.filter(user__isnull=True, phone=pg.phone).update(user=user)
+            else:
+                ParentGuardian.objects.filter(pk=parent_guardian_id).update(user=user)
         return user
+
+
+class UserUpdateSerializer(serializers.ModelSerializer):
+    role = serializers.ChoiceField(choices=UserProfile.ROLE_CHOICES, required=False)
+    password = serializers.CharField(write_only=True, required=False, min_length=8, allow_blank=True)
+
+    class Meta:
+        model = User
+        fields = ["first_name", "last_name", "email", "is_active", "role", "password"]
+
+    def validate_password(self, value):
+        """Validate password meets Django's complexity requirements."""
+        if value and value.strip():  # Only validate if password is provided
+            from django.contrib.auth.password_validation import validate_password
+            from django.core.exceptions import ValidationError as DjangoValidationError
+            try:
+                validate_password(value)
+            except DjangoValidationError as e:
+                raise serializers.ValidationError(list(e.messages))
+        return value
+
+    def update(self, instance, validated_data):
+        role = validated_data.pop("role", None)
+        password = validated_data.pop("password", None)
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        if password and password.strip():
+            instance.set_password(password)
+        instance.save()
+        profile, _ = UserProfile.objects.get_or_create(user=instance)
+        if role is not None:
+            profile.role = role
+        profile.save()
+        return instance
 
 
 class SchoolSettingsSerializer(serializers.ModelSerializer):
     class Meta:
         model = SchoolSettings
         fields = "__all__"
+        read_only_fields = ["id"]
 
 
 class NotificationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Notification
         fields = "__all__"
+        read_only_fields = ["id", "created_at", "date"]
 
 
 class AuditLogSerializer(serializers.ModelSerializer):
-    user_name = serializers.SerializerMethodField()
-    user_role = serializers.SerializerMethodField()
+    user = serializers.SerializerMethodField()
+    role = serializers.SerializerMethodField()
 
     class Meta:
         model = AuditLog
-        fields = "__all__"
+        fields = ["id", "timestamp", "user", "role", "action", "module", "detail", "ip", "status"]
 
-    def get_user_name(self, obj):
+    def get_user(self, obj):
         return obj.user.get_full_name() if obj.user else "System"
 
-    def get_user_role(self, obj):
+    def get_role(self, obj):
         try:
             return obj.user.profile.role if obj.user else ""
         except Exception:
             return ""
+
+
+# ── Team serializers ──────────────────────────────────────────────────────────
+
+class TeamMemberSerializer(serializers.ModelSerializer):
+    photo_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = TeamMember
+        fields = [
+            "id", "first_name", "last_name", "title", "department",
+            "bio", "email", "phone", "linkedin_url",
+            "photo", "photo_url", "is_active", "order", "slug",
+            "created_at", "updated_at",
+        ]
+        read_only_fields = ["slug", "created_at", "updated_at"]
+
+    def get_photo_url(self, obj):
+        if obj.photo:
+            request = self.context.get("request")
+            if request:
+                return request.build_absolute_uri(obj.photo.url)
+            return obj.photo.url
+        return None
+
+
+class CEOMessageSerializer(serializers.ModelSerializer):
+    photo_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = CEOMessage
+        fields = [
+            "id", "heading", "body", "author_name", "author_title",
+            "photo", "photo_url", "is_active", "updated_at",
+        ]
+        read_only_fields = ["updated_at"]
+
+    def get_photo_url(self, obj):
+        if obj.photo:
+            request = self.context.get("request")
+            if request:
+                return request.build_absolute_uri(obj.photo.url)
+            return obj.photo.url
+        return None
+
+
+class FundraiserSerializer(serializers.ModelSerializer):
+    image_url        = serializers.SerializerMethodField()
+    progress_percent = serializers.ReadOnlyField()
+
+    class Meta:
+        model = Fundraiser
+        fields = [
+            "id", "title", "slug", "category", "description", "short_desc",
+            "goal_amount", "raised_amount", "donor_count",
+            "image", "image_url", "status", "is_featured",
+            "start_date", "end_date", "donate_url",
+            "progress_percent", "order", "created_at", "updated_at",
+        ]
+        read_only_fields = ["slug", "progress_percent", "created_at", "updated_at"]
+
+    def get_image_url(self, obj):
+        if obj.image:
+            request = self.context.get("request")
+            if request:
+                return request.build_absolute_uri(obj.image.url)
+            return obj.image.url
+        return None
+
+
+class DonationSerializer(serializers.ModelSerializer):
+    # Read: show display name (hide if anonymous)
+    display_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Donation
+        fields = [
+            "id", "fundraiser", "donor_name", "donor_email",
+            "amount", "message", "is_anonymous", "display_name",
+            "status", "created_at",
+        ]
+        # donor_email visible to admin (GET endpoint is admin-only)
+        extra_kwargs = {
+            "donor_name": {"write_only": False},
+        }
+        read_only_fields = ["id", "created_at", "display_name"]
+
+    def get_display_name(self, obj):
+        return "Anonymous" if obj.is_anonymous else obj.donor_name

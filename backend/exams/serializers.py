@@ -12,6 +12,7 @@ class ExamMarkSerializer(serializers.ModelSerializer):
     class Meta:
         model = ExamMark
         fields = "__all__"
+        read_only_fields = ["id", "grade"]
 
 
 class SubjectResultSerializer(serializers.ModelSerializer):
@@ -20,6 +21,7 @@ class SubjectResultSerializer(serializers.ModelSerializer):
     class Meta:
         model = SubjectResult
         fields = "__all__"
+        read_only_fields = ["id"]
 
 
 class ExamResultSerializer(serializers.ModelSerializer):
@@ -31,3 +33,4 @@ class ExamResultSerializer(serializers.ModelSerializer):
     class Meta:
         model = ExamResult
         fields = "__all__"
+        read_only_fields = ["id", "total", "average", "position", "grade", "division"]

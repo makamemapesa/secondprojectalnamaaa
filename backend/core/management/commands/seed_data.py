@@ -1,5 +1,5 @@
 """
-Seed the database with the same data that was in mock-data.ts.
+Seed the database with Tanzanian school data for FISS.
 Run with: python manage.py seed_data
 """
 from django.core.management.base import BaseCommand
@@ -9,7 +9,7 @@ import datetime
 
 
 class Command(BaseCommand):
-    help = "Populate the database with initial data from mock-data.ts"
+    help = "Populate the database with Tanzanian school data for FISS"
 
     def handle(self, *args, **options):
         self.stdout.write("Seeding database...")
@@ -40,11 +40,11 @@ class Command(BaseCommand):
                 school_name="Faruk Aktas International Secondary School",
                 short_name="FISS",
                 email="admin@farukaktas.edu",
-                phone="+234 800 000 0000",
+                phone="+255 800 000 000",
                 website="https://farukaktas.edu",
-                address="1 School Road, Kaduna, Nigeria",
+                address="1 School Road, Farukaktas, Tanzania",
                 motto="Knowledge, Character, Excellence",
-                academic_session="2025/2026",
+                academic_session="2026",
                 current_term="Term 2",
                 term_start_date=datetime.date(2026, 1, 13),
                 term_end_date=datetime.date(2026, 4, 3),
@@ -66,7 +66,7 @@ class Command(BaseCommand):
             {"name": "Civic Education", "code": "CVE", "department": "Arts", "type": "core", "credit_units": 2, "description": "Citizenship, governance, human rights", "classes_offered": ["JSS 1", "JSS 2", "JSS 3", "SS 1", "SS 2", "SS 3"], "status": "active"},
             {"name": "Computer Science", "code": "CMP", "department": "Sciences", "type": "elective", "credit_units": 2, "description": "Programming, databases, networking, AI basics", "classes_offered": ["JSS 1", "JSS 2", "JSS 3", "SS 1", "SS 2", "SS 3"], "status": "active"},
             {"name": "Agricultural Science", "code": "AGR", "department": "Sciences", "type": "elective", "credit_units": 2, "description": "Crop production, animal husbandry, soil science", "classes_offered": ["JSS 1", "JSS 2", "JSS 3", "SS 1", "SS 2"], "status": "active"},
-            {"name": "History", "code": "HIS", "department": "Arts", "type": "elective", "credit_units": 2, "description": "Nigerian history, African history, world history", "classes_offered": ["JSS 1", "JSS 2", "JSS 3"], "status": "active"},
+            {"name": "History", "code": "HIS", "department": "Arts", "type": "elective", "credit_units": 2, "description": "Tanzanian history, African history, world history", "classes_offered": ["JSS 1", "JSS 2", "JSS 3"], "status": "active"},
             {"name": "Geography", "code": "GEO", "department": "Arts", "type": "elective", "credit_units": 2, "description": "Physical, human and regional geography", "classes_offered": ["SS 1", "SS 2", "SS 3"], "status": "active"},
             {"name": "French", "code": "FRN", "department": "Languages", "type": "elective", "credit_units": 2, "description": "Basic to intermediate French language", "classes_offered": ["JSS 1", "JSS 2", "JSS 3"], "status": "active"},
             {"name": "Fine Art", "code": "FAR", "department": "Arts", "type": "elective", "credit_units": 1, "description": "Drawing, painting, sculpture, art appreciation", "classes_offered": ["JSS 1", "JSS 2", "JSS 3"], "status": "inactive"},
@@ -80,20 +80,20 @@ class Command(BaseCommand):
     def _seed_teachers(self):
         from academics.models import Teacher, Subject
         teachers_data = [
-            {"name": "Dr. Abubakar Sani", "email": "asani@farukaktas.edu", "phone": "+234 801 234 5678", "gender": "Male", "qualification": "PhD Mathematics", "join_date": "2018-09-01", "department": "Sciences", "salary": 350000, "years_of_experience": 12, "status": "active", "subjects": ["Mathematics"]},
-            {"name": "Mrs. Ngozi Eze", "email": "neze@farukaktas.edu", "phone": "+234 802 345 6789", "gender": "Female", "qualification": "M.Ed English", "join_date": "2019-01-15", "department": "Languages", "salary": 280000, "years_of_experience": 8, "status": "active", "subjects": ["English Language"]},
-            {"name": "Mr. Yusuf Ibrahim", "email": "yibrahim@farukaktas.edu", "phone": "+234 803 456 7890", "gender": "Male", "qualification": "M.Sc Physics", "join_date": "2020-03-01", "department": "Sciences", "salary": 300000, "years_of_experience": 7, "status": "active", "subjects": ["Physics"]},
-            {"name": "Ms. Blessing Okafor", "email": "bokafor@farukaktas.edu", "phone": "+234 804 567 8901", "gender": "Female", "qualification": "M.Sc Biology", "join_date": "2019-09-01", "department": "Sciences", "salary": 290000, "years_of_experience": 9, "status": "active", "subjects": ["Biology"]},
-            {"name": "Mr. Hassan Musa", "email": "hmusa@farukaktas.edu", "phone": "+234 805 678 9012", "gender": "Male", "qualification": "B.Sc Chemistry", "join_date": "2021-01-10", "department": "Sciences", "salary": 260000, "years_of_experience": 5, "status": "active", "subjects": ["Chemistry"]},
-            {"name": "Mrs. Ada Nnamdi", "email": "annamdi@farukaktas.edu", "phone": "+234 806 789 0123", "gender": "Female", "qualification": "M.Sc Economics", "join_date": "2018-09-01", "department": "Commercial", "salary": 310000, "years_of_experience": 10, "status": "active", "subjects": ["Economics"]},
-            {"name": "Mr. James Okwe", "email": "jokwe@farukaktas.edu", "phone": "+234 807 890 1234", "gender": "Male", "qualification": "B.Ed Civic Education", "join_date": "2022-01-05", "department": "Arts", "salary": 220000, "years_of_experience": 4, "status": "active", "subjects": ["Civic Education"]},
-            {"name": "Mr. Tunde Balogun", "email": "tbalogun@farukaktas.edu", "phone": "+234 808 901 2345", "gender": "Male", "qualification": "M.Sc Computer Science", "join_date": "2020-09-01", "department": "Sciences", "salary": 300000, "years_of_experience": 6, "status": "active", "subjects": ["Computer Science"]},
-            {"name": "Mrs. Comfort Ade", "email": "cade@farukaktas.edu", "phone": "+234 809 012 3456", "gender": "Female", "qualification": "B.Sc Agriculture", "join_date": "2021-09-01", "department": "Sciences", "salary": 240000, "years_of_experience": 5, "status": "active", "subjects": ["Agricultural Science"]},
-            {"name": "Mr. Samuel Ojo", "email": "sojo@farukaktas.edu", "phone": "+234 810 123 4567", "gender": "Male", "qualification": "B.A History", "join_date": "2023-01-10", "department": "Arts", "salary": 200000, "years_of_experience": 3, "status": "active", "subjects": ["History"]},
-            {"name": "Mrs. Fatima Garba", "email": "fgarba@farukaktas.edu", "phone": "+234 811 234 5678", "gender": "Female", "qualification": "M.Sc Geography", "join_date": "2019-09-01", "department": "Arts", "salary": 280000, "years_of_experience": 8, "status": "active", "subjects": ["Geography"]},
-            {"name": "Mme. Chidinma Nwosu", "email": "cnwosu@farukaktas.edu", "phone": "+234 812 345 6789", "gender": "Female", "qualification": "B.A French", "join_date": "2022-09-01", "department": "Languages", "salary": 230000, "years_of_experience": 4, "status": "active", "subjects": ["French"]},
-            {"name": "Coach Ibrahim Danjuma", "email": "idanjuma@farukaktas.edu", "phone": "+234 813 456 7890", "gender": "Male", "qualification": "B.Ed Physical Education", "join_date": "2020-01-15", "department": "General", "salary": 220000, "years_of_experience": 6, "status": "active", "subjects": ["Physical Education"]},
-            {"name": "Mr. Emeka Udo", "email": "eudo@farukaktas.edu", "phone": "+234 814 567 8901", "gender": "Male", "qualification": "B.A Fine Art", "join_date": "2021-09-01", "department": "Arts", "salary": 200000, "years_of_experience": 4, "status": "on_leave", "subjects": ["Fine Art"]},
+            {"name": "Dr. Juma Hassan", "email": "jhassan@farukaktas.edu", "phone": "+255 712 345 001", "gender": "Male", "qualification": "PhD Mathematics", "join_date": "2018-09-01", "department": "Sciences", "salary": 3500000, "years_of_experience": 12, "status": "active", "subjects": ["Mathematics"]},
+            {"name": "Mrs. Grace Lema", "email": "glema@farukaktas.edu", "phone": "+255 713 456 002", "gender": "Female", "qualification": "M.Ed English", "join_date": "2019-01-15", "department": "Languages", "salary": 2800000, "years_of_experience": 8, "status": "active", "subjects": ["English Language"]},
+            {"name": "Mr. Rashidi Msalilwa", "email": "rmsalilwa@farukaktas.edu", "phone": "+255 714 567 003", "gender": "Male", "qualification": "M.Sc Physics", "join_date": "2020-03-01", "department": "Sciences", "salary": 3000000, "years_of_experience": 7, "status": "active", "subjects": ["Physics"]},
+            {"name": "Mrs. Amina Chande", "email": "achande@farukaktas.edu", "phone": "+255 715 678 004", "gender": "Female", "qualification": "M.Sc Biology", "join_date": "2019-09-01", "department": "Sciences", "salary": 2900000, "years_of_experience": 9, "status": "active", "subjects": ["Biology"]},
+            {"name": "Mr. Salim Kapinga", "email": "skapinga@farukaktas.edu", "phone": "+255 716 789 005", "gender": "Male", "qualification": "B.Sc Chemistry", "join_date": "2021-01-10", "department": "Sciences", "salary": 2600000, "years_of_experience": 5, "status": "active", "subjects": ["Chemistry"]},
+            {"name": "Mrs. Zawadi Massawe", "email": "zmassawe@farukaktas.edu", "phone": "+255 717 890 006", "gender": "Female", "qualification": "M.Sc Economics", "join_date": "2018-09-01", "department": "Commercial", "salary": 3100000, "years_of_experience": 10, "status": "active", "subjects": ["Economics"]},
+            {"name": "Mr. Baraka Ngowi", "email": "bngowi@farukaktas.edu", "phone": "+255 718 901 007", "gender": "Male", "qualification": "B.Ed Civic Education", "join_date": "2022-01-05", "department": "Arts", "salary": 2200000, "years_of_experience": 4, "status": "active", "subjects": ["Civic Education"]},
+            {"name": "Mr. Tumaini Mwakasege", "email": "tmwakasege@farukaktas.edu", "phone": "+255 719 012 008", "gender": "Male", "qualification": "M.Sc Computer Science", "join_date": "2020-09-01", "department": "Sciences", "salary": 3000000, "years_of_experience": 6, "status": "active", "subjects": ["Computer Science"]},
+            {"name": "Mrs. Rehema Katunzi", "email": "rkatunzi@farukaktas.edu", "phone": "+255 720 123 009", "gender": "Female", "qualification": "B.Sc Agriculture", "join_date": "2021-09-01", "department": "Sciences", "salary": 2400000, "years_of_experience": 5, "status": "active", "subjects": ["Agricultural Science"]},
+            {"name": "Mr. Daudi Mhina", "email": "dmhina@farukaktas.edu", "phone": "+255 721 234 010", "gender": "Male", "qualification": "B.A History", "join_date": "2023-01-10", "department": "Arts", "salary": 2000000, "years_of_experience": 3, "status": "active", "subjects": ["History"]},
+            {"name": "Mrs. Halima Mpepo", "email": "hmpepo@farukaktas.edu", "phone": "+255 722 345 011", "gender": "Female", "qualification": "M.Sc Geography", "join_date": "2019-09-01", "department": "Arts", "salary": 2800000, "years_of_experience": 8, "status": "active", "subjects": ["Geography"]},
+            {"name": "Mme. Safia Malima", "email": "smalima@farukaktas.edu", "phone": "+255 723 456 012", "gender": "Female", "qualification": "B.A French", "join_date": "2022-09-01", "department": "Languages", "salary": 2300000, "years_of_experience": 4, "status": "active", "subjects": ["French"]},
+            {"name": "Coach Omari Rashidi", "email": "orashidi@farukaktas.edu", "phone": "+255 724 567 013", "gender": "Male", "qualification": "B.Ed Physical Education", "join_date": "2020-01-15", "department": "General", "salary": 2200000, "years_of_experience": 6, "status": "active", "subjects": ["Physical Education"]},
+            {"name": "Mr. Petro Msago", "email": "pmsago@farukaktas.edu", "phone": "+255 725 678 014", "gender": "Male", "qualification": "B.A Fine Art", "join_date": "2021-09-01", "department": "Arts", "salary": 2000000, "years_of_experience": 4, "status": "on_leave", "subjects": ["Fine Art"]},
         ]
         for t in teachers_data:
             subject_names = t.pop("subjects")
@@ -109,18 +109,18 @@ class Command(BaseCommand):
         jss_subjects = ["Mathematics", "English Language", "Civic Education", "Computer Science", "Agricultural Science", "History", "French", "Physical Education"]
         ss_subjects = ["Mathematics", "English Language", "Physics", "Biology", "Chemistry", "Economics", "Civic Education", "Computer Science", "Geography", "Physical Education"]
         classes_data = [
-            {"name": "JSS 1A", "section": "Junior", "level": "JSS 1", "arm": "A", "capacity": 40, "room": "Block A, Room 101", "class_teacher_email": "jokwe@farukaktas.edu", "subjects": jss_subjects},
-            {"name": "JSS 1B", "section": "Junior", "level": "JSS 1", "arm": "B", "capacity": 40, "room": "Block A, Room 102", "class_teacher_email": "cade@farukaktas.edu", "subjects": jss_subjects},
-            {"name": "JSS 2A", "section": "Junior", "level": "JSS 2", "arm": "A", "capacity": 40, "room": "Block A, Room 201", "class_teacher_email": "tbalogun@farukaktas.edu", "subjects": jss_subjects},
-            {"name": "JSS 2B", "section": "Junior", "level": "JSS 2", "arm": "B", "capacity": 40, "room": "Block A, Room 202", "class_teacher_email": "idanjuma@farukaktas.edu", "subjects": jss_subjects},
-            {"name": "JSS 3A", "section": "Junior", "level": "JSS 3", "arm": "A", "capacity": 40, "room": "Block A, Room 301", "class_teacher_email": "asani@farukaktas.edu", "subjects": jss_subjects},
-            {"name": "JSS 3B", "section": "Junior", "level": "JSS 3", "arm": "B", "capacity": 40, "room": "Block A, Room 302", "class_teacher_email": "cnwosu@farukaktas.edu", "subjects": jss_subjects},
-            {"name": "SS 1A", "section": "Senior", "level": "SS 1", "arm": "A", "capacity": 45, "room": "Block B, Room 101", "class_teacher_email": "yibrahim@farukaktas.edu", "subjects": ss_subjects},
-            {"name": "SS 1B", "section": "Senior", "level": "SS 1", "arm": "B", "capacity": 45, "room": "Block B, Room 102", "class_teacher_email": "hmusa@farukaktas.edu", "subjects": ss_subjects},
-            {"name": "SS 2A", "section": "Senior", "level": "SS 2", "arm": "A", "capacity": 45, "room": "Block B, Room 201", "class_teacher_email": "fgarba@farukaktas.edu", "subjects": ss_subjects},
-            {"name": "SS 2B", "section": "Senior", "level": "SS 2", "arm": "B", "capacity": 45, "room": "Block B, Room 202", "class_teacher_email": "annamdi@farukaktas.edu", "subjects": ss_subjects},
-            {"name": "SS 3A", "section": "Senior", "level": "SS 3", "arm": "A", "capacity": 45, "room": "Block B, Room 301", "class_teacher_email": "bokafor@farukaktas.edu", "subjects": ss_subjects},
-            {"name": "SS 3B", "section": "Senior", "level": "SS 3", "arm": "B", "capacity": 45, "room": "Block B, Room 302", "class_teacher_email": "neze@farukaktas.edu", "subjects": ss_subjects},
+            {"name": "JSS 1A", "section": "Junior", "level": "JSS 1", "arm": "A", "capacity": 40, "room": "Block A, Room 101", "class_teacher_email": "bngowi@farukaktas.edu", "subjects": jss_subjects},
+            {"name": "JSS 1B", "section": "Junior", "level": "JSS 1", "arm": "B", "capacity": 40, "room": "Block A, Room 102", "class_teacher_email": "rkatunzi@farukaktas.edu", "subjects": jss_subjects},
+            {"name": "JSS 2A", "section": "Junior", "level": "JSS 2", "arm": "A", "capacity": 40, "room": "Block A, Room 201", "class_teacher_email": "tmwakasege@farukaktas.edu", "subjects": jss_subjects},
+            {"name": "JSS 2B", "section": "Junior", "level": "JSS 2", "arm": "B", "capacity": 40, "room": "Block A, Room 202", "class_teacher_email": "orashidi@farukaktas.edu", "subjects": jss_subjects},
+            {"name": "JSS 3A", "section": "Junior", "level": "JSS 3", "arm": "A", "capacity": 40, "room": "Block A, Room 301", "class_teacher_email": "jhassan@farukaktas.edu", "subjects": jss_subjects},
+            {"name": "JSS 3B", "section": "Junior", "level": "JSS 3", "arm": "B", "capacity": 40, "room": "Block A, Room 302", "class_teacher_email": "smalima@farukaktas.edu", "subjects": jss_subjects},
+            {"name": "SS 1A", "section": "Senior", "level": "SS 1", "arm": "A", "capacity": 45, "room": "Block B, Room 101", "class_teacher_email": "rmsalilwa@farukaktas.edu", "subjects": ss_subjects},
+            {"name": "SS 1B", "section": "Senior", "level": "SS 1", "arm": "B", "capacity": 45, "room": "Block B, Room 102", "class_teacher_email": "skapinga@farukaktas.edu", "subjects": ss_subjects},
+            {"name": "SS 2A", "section": "Senior", "level": "SS 2", "arm": "A", "capacity": 45, "room": "Block B, Room 201", "class_teacher_email": "hmpepo@farukaktas.edu", "subjects": ss_subjects},
+            {"name": "SS 2B", "section": "Senior", "level": "SS 2", "arm": "B", "capacity": 45, "room": "Block B, Room 202", "class_teacher_email": "zmassawe@farukaktas.edu", "subjects": ss_subjects},
+            {"name": "SS 3A", "section": "Senior", "level": "SS 3", "arm": "A", "capacity": 45, "room": "Block B, Room 301", "class_teacher_email": "achande@farukaktas.edu", "subjects": ss_subjects},
+            {"name": "SS 3B", "section": "Senior", "level": "SS 3", "arm": "B", "capacity": 45, "room": "Block B, Room 302", "class_teacher_email": "glema@farukaktas.edu", "subjects": ss_subjects},
         ]
         for c in classes_data:
             subject_names = c.pop("subjects")
@@ -138,19 +138,19 @@ class Command(BaseCommand):
     def _seed_teacher_assignments(self):
         from academics.models import Teacher, Subject, Class, TeacherAssignment
         assignments = [
-            ("asani@farukaktas.edu", "Mathematics", ["SS 2A", "SS 2B", "SS 3A"]),
-            ("neze@farukaktas.edu", "English Language", ["JSS 1A", "JSS 1B", "JSS 2A"]),
-            ("yibrahim@farukaktas.edu", "Physics", ["SS 1A", "SS 1B", "SS 2A"]),
-            ("bokafor@farukaktas.edu", "Biology", ["SS 1A", "SS 2A", "SS 3A"]),
-            ("hmusa@farukaktas.edu", "Chemistry", ["SS 1B", "SS 2B", "SS 3B"]),
-            ("annamdi@farukaktas.edu", "Economics", ["SS 1A", "SS 2A", "SS 3A"]),
-            ("jokwe@farukaktas.edu", "Civic Education", ["JSS 1A", "JSS 2A", "JSS 3A", "SS 1A"]),
-            ("tbalogun@farukaktas.edu", "Computer Science", ["JSS 2A", "JSS 3A", "SS 1A", "SS 2A"]),
-            ("cade@farukaktas.edu", "Agricultural Science", ["JSS 1B", "JSS 2B", "JSS 3B", "SS 1B"]),
-            ("sojo@farukaktas.edu", "History", ["JSS 1A", "JSS 2A", "JSS 3A"]),
-            ("fgarba@farukaktas.edu", "Geography", ["SS 1A", "SS 2A", "SS 3A"]),
-            ("cnwosu@farukaktas.edu", "French", ["JSS 1A", "JSS 1B", "JSS 2A", "JSS 3A"]),
-            ("idanjuma@farukaktas.edu", "Physical Education", ["JSS 1A", "JSS 2A", "SS 1A", "SS 2A"]),
+            ("jhassan@farukaktas.edu", "Mathematics", ["SS 2A", "SS 2B", "SS 3A"]),
+            ("glema@farukaktas.edu", "English Language", ["JSS 1A", "JSS 1B", "JSS 2A"]),
+            ("rmsalilwa@farukaktas.edu", "Physics", ["SS 1A", "SS 1B", "SS 2A"]),
+            ("achande@farukaktas.edu", "Biology", ["SS 1A", "SS 2A", "SS 3A"]),
+            ("skapinga@farukaktas.edu", "Chemistry", ["SS 1B", "SS 2B", "SS 3B"]),
+            ("zmassawe@farukaktas.edu", "Economics", ["SS 1A", "SS 2A", "SS 3A"]),
+            ("bngowi@farukaktas.edu", "Civic Education", ["JSS 1A", "JSS 2A", "JSS 3A", "SS 1A"]),
+            ("tmwakasege@farukaktas.edu", "Computer Science", ["JSS 2A", "JSS 3A", "SS 1A", "SS 2A"]),
+            ("rkatunzi@farukaktas.edu", "Agricultural Science", ["JSS 1B", "JSS 2B", "JSS 3B", "SS 1B"]),
+            ("dmhina@farukaktas.edu", "History", ["JSS 1A", "JSS 2A", "JSS 3A"]),
+            ("hmpepo@farukaktas.edu", "Geography", ["SS 1A", "SS 2A", "SS 3A"]),
+            ("smalima@farukaktas.edu", "French", ["JSS 1A", "JSS 1B", "JSS 2A", "JSS 3A"]),
+            ("orashidi@farukaktas.edu", "Physical Education", ["JSS 1A", "JSS 2A", "SS 1A", "SS 2A"]),
         ]
         for teacher_email, subject_name, class_names in assignments:
             try:
@@ -173,12 +173,12 @@ class Command(BaseCommand):
     def _seed_donors(self):
         from donors.models import Donor
         donors_data = [
-            {"name": "Al-Farouq Foundation", "contact": "Alhaji Musa Al-Farouq", "phone": "+234 800 111 2222", "email": "info@alfarouq.org", "type": "Foundation", "total_donated": 5000000, "status": "active"},
-            {"name": "Zenith Education Trust", "contact": "Mrs. Amaka Okonkwo", "phone": "+234 801 222 3333", "email": "trust@zenith.ng", "type": "Trust", "total_donated": 3200000, "status": "active"},
-            {"name": "Ibrahim Family Scholarship", "contact": "Dr. Yusuf Ibrahim", "phone": "+234 802 333 4444", "email": "yibrahim@gmail.com", "type": "Individual", "total_donated": 1800000, "status": "active"},
-            {"name": "North Star NGO", "contact": "Mr. Bello Garba", "phone": "+234 803 444 5555", "email": "contact@northstar.ng", "type": "NGO", "total_donated": 2500000, "status": "active"},
-            {"name": "Farukaktas Alumni Network", "contact": "Chief Emeka Okafor", "phone": "+234 804 555 6666", "email": "alumni@fiss.edu.ng", "type": "Alumni Group", "total_donated": 4100000, "status": "active"},
-            {"name": "Khadija Bello Foundation", "contact": "Hajiya Khadija Bello", "phone": "+234 805 666 7777", "email": "kbfoundation@ng.com", "type": "Foundation", "total_donated": 900000, "status": "inactive"},
+            {"name": "Aga Khan Foundation Tanzania", "contact": "Dr. Farida Kassam", "phone": "+255 800 111 001", "email": "info@akftanzania.org", "type": "Foundation", "total_donated": 50000000, "status": "active"},
+            {"name": "Tanzania Education Trust", "contact": "Mama Zawadi Nyerere", "phone": "+255 800 222 002", "email": "trust@tanzaniaedu.or.tz", "type": "Trust", "total_donated": 32000000, "status": "active"},
+            {"name": "Mkapa Development Fund", "contact": "Mr. Salim Mkapa", "phone": "+255 800 333 003", "email": "info@mkapadev.or.tz", "type": "Foundation", "total_donated": 18000000, "status": "active"},
+            {"name": "Kilimanjaro NGO Network", "contact": "Mr. Baraka Mollel", "phone": "+255 800 444 004", "email": "contact@kilingonet.or.tz", "type": "NGO", "total_donated": 25000000, "status": "active"},
+            {"name": "FISS Alumni Tanzania", "contact": "Chief Omari Rashidi", "phone": "+255 800 555 005", "email": "alumni@farukaktas.edu", "type": "Alumni Group", "total_donated": 41000000, "status": "active"},
+            {"name": "Zanzibar Hope Foundation", "contact": "Bibi Halima Juma", "phone": "+255 800 666 006", "email": "hope@zanzibarfoundation.or.tz", "type": "Foundation", "total_donated": 9000000, "status": "inactive"},
         ]
         for d in donors_data:
             Donor.objects.update_or_create(name=d["name"], defaults=d)
@@ -189,14 +189,26 @@ class Command(BaseCommand):
         from students.models import Student, ParentGuardian
         from academics.models import Class
         students_data = [
-            {"reg_no": "FISS/2024/001", "first_name": "Amina", "last_name": "Hassan", "class": "JSS 3A", "gender": "Female", "dob": "2010-05-15", "status": "active", "fee_status": "paid", "admission_date": "2022-09-01"},
-            {"reg_no": "FISS/2024/002", "first_name": "Emmanuel", "last_name": "Obi", "class": "SS 2B", "gender": "Male", "dob": "2008-11-20", "status": "active", "fee_status": "partial", "admission_date": "2021-09-01"},
-            {"reg_no": "FISS/2024/003", "first_name": "Fatima", "last_name": "Yusuf", "class": "JSS 1A", "gender": "Female", "dob": "2012-03-08", "status": "active", "fee_status": "unpaid", "admission_date": "2024-09-01"},
-            {"reg_no": "FISS/2024/004", "first_name": "David", "last_name": "Adamu", "class": "SS 3A", "gender": "Male", "dob": "2007-07-12", "status": "active", "fee_status": "paid", "admission_date": "2020-09-01"},
-            {"reg_no": "FISS/2024/005", "first_name": "Grace", "last_name": "Nwosu", "class": "JSS 2B", "gender": "Female", "dob": "2011-01-25", "status": "suspended", "fee_status": "unpaid", "admission_date": "2023-09-01"},
-            {"reg_no": "FISS/2024/006", "first_name": "Mohammed", "last_name": "Ali", "class": "SS 1A", "gender": "Male", "dob": "2009-09-30", "status": "active", "fee_status": "paid", "admission_date": "2022-09-01"},
-            {"reg_no": "FISS/2024/007", "first_name": "Sarah", "last_name": "Johnson", "class": "JSS 3A", "gender": "Female", "dob": "2010-12-05", "status": "active", "fee_status": "partial", "admission_date": "2022-09-01"},
-            {"reg_no": "FISS/2024/008", "first_name": "Peter", "last_name": "Okoro", "class": "SS 2A", "gender": "Male", "dob": "2008-04-18", "status": "active", "fee_status": "paid", "admission_date": "2021-09-01"},
+            {"reg_no": "FISS/2026/001", "first_name": "Fatuma", "last_name": "Hassan", "class": "JSS 3A", "gender": "Female", "dob": "2010-05-15", "status": "active", "fee_status": "paid", "admission_date": "2022-09-01", "nationality": "Tanzanian"},
+            {"reg_no": "FISS/2026/002", "first_name": "Samweli", "last_name": "Mwangi", "class": "SS 2B", "gender": "Male", "dob": "2008-11-20", "status": "active", "fee_status": "partial", "admission_date": "2021-09-01", "nationality": "Tanzanian"},
+            {"reg_no": "FISS/2026/003", "first_name": "Zuhura", "last_name": "Ally", "class": "JSS 1A", "gender": "Female", "dob": "2012-03-08", "status": "active", "fee_status": "unpaid", "admission_date": "2024-09-01", "nationality": "Tanzanian"},
+            {"reg_no": "FISS/2026/004", "first_name": "Juma", "last_name": "Mkapa", "class": "SS 3A", "gender": "Male", "dob": "2007-07-12", "status": "active", "fee_status": "paid", "admission_date": "2020-09-01", "nationality": "Tanzanian"},
+            {"reg_no": "FISS/2026/005", "first_name": "Neema", "last_name": "Massawe", "class": "JSS 2B", "gender": "Female", "dob": "2011-01-25", "status": "suspended", "fee_status": "unpaid", "admission_date": "2023-09-01", "nationality": "Tanzanian"},
+            {"reg_no": "FISS/2026/006", "first_name": "Mohamed", "last_name": "Chande", "class": "SS 1A", "gender": "Male", "dob": "2009-09-30", "status": "active", "fee_status": "paid", "admission_date": "2022-09-01", "nationality": "Tanzanian"},
+            {"reg_no": "FISS/2026/007", "first_name": "Upendo", "last_name": "Lema", "class": "JSS 3A", "gender": "Female", "dob": "2010-12-05", "status": "active", "fee_status": "partial", "admission_date": "2022-09-01", "nationality": "Tanzanian"},
+            {"reg_no": "FISS/2026/008", "first_name": "Baraka", "last_name": "Kapinga", "class": "SS 2A", "gender": "Male", "dob": "2008-04-18", "status": "active", "fee_status": "paid", "admission_date": "2021-09-01", "nationality": "Tanzanian"},
+            {"reg_no": "FISS/2026/009", "first_name": "Salma", "last_name": "Hassan", "class": "JSS 2A", "gender": "Female", "dob": "2011-03-12", "status": "active", "fee_status": "paid", "admission_date": "2023-09-01", "nationality": "Tanzanian"},
+            {"reg_no": "FISS/2026/010", "first_name": "Rashidi", "last_name": "Ngowi", "class": "JSS 2A", "gender": "Male", "dob": "2011-07-22", "status": "active", "fee_status": "partial", "admission_date": "2023-09-01", "nationality": "Tanzanian"},
+            {"reg_no": "FISS/2026/011", "first_name": "Halima", "last_name": "Mwakasege", "class": "JSS 2A", "gender": "Female", "dob": "2011-11-05", "status": "active", "fee_status": "paid", "admission_date": "2023-09-01", "nationality": "Tanzanian"},
+            {"reg_no": "FISS/2026/012", "first_name": "Daudi", "last_name": "Katunzi", "class": "JSS 2A", "gender": "Male", "dob": "2011-01-30", "status": "active", "fee_status": "unpaid", "admission_date": "2023-09-01", "nationality": "Tanzanian"},
+            {"reg_no": "FISS/2026/013", "first_name": "Rehema", "last_name": "Mhina", "class": "JSS 2A", "gender": "Female", "dob": "2010-09-18", "status": "active", "fee_status": "paid", "admission_date": "2023-09-01", "nationality": "Tanzanian"},
+            {"reg_no": "FISS/2026/014", "first_name": "Omari", "last_name": "Rashidi", "class": "JSS 2A", "gender": "Male", "dob": "2011-05-07", "status": "active", "fee_status": "paid", "admission_date": "2023-09-01", "nationality": "Tanzanian"},
+            {"reg_no": "FISS/2026/015", "first_name": "Zawadi", "last_name": "Malima", "class": "JSS 2A", "gender": "Female", "dob": "2011-02-14", "status": "active", "fee_status": "partial", "admission_date": "2023-09-01", "nationality": "Tanzanian"},
+            {"reg_no": "FISS/2026/016", "first_name": "Petro", "last_name": "Mpepo", "class": "JSS 2A", "gender": "Male", "dob": "2010-12-28", "status": "active", "fee_status": "paid", "admission_date": "2023-09-01", "nationality": "Tanzanian"},
+            {"reg_no": "FISS/2026/017", "first_name": "Tumaini", "last_name": "Mollel", "class": "SS 1B", "gender": "Male", "dob": "2009-06-11", "status": "active", "fee_status": "paid", "admission_date": "2022-09-01", "nationality": "Tanzanian"},
+            {"reg_no": "FISS/2026/018", "first_name": "Amani", "last_name": "Kisanga", "class": "SS 1B", "gender": "Female", "dob": "2009-08-03", "status": "active", "fee_status": "unpaid", "admission_date": "2022-09-01", "nationality": "Tanzanian"},
+            {"reg_no": "FISS/2026/019", "first_name": "Hamisi", "last_name": "Komba", "class": "JSS 1B", "gender": "Male", "dob": "2012-04-21", "status": "active", "fee_status": "paid", "admission_date": "2024-09-01", "nationality": "Tanzanian"},
+            {"reg_no": "FISS/2026/020", "first_name": "Leila", "last_name": "Chuma", "class": "SS 3B", "gender": "Female", "dob": "2007-10-17", "status": "active", "fee_status": "paid", "admission_date": "2020-09-01", "nationality": "Tanzanian"},
         ]
         for s in students_data:
             try:
@@ -214,6 +226,7 @@ class Command(BaseCommand):
                     "status": s["status"],
                     "fee_status": s["fee_status"],
                     "admission_date": datetime.date.fromisoformat(s["admission_date"]),
+                    "nationality": s["nationality"],
                 },
             )
         self.stdout.write("  ✓ Students")
@@ -222,16 +235,16 @@ class Command(BaseCommand):
     def _seed_fee_structure(self):
         from fees.models import FeeStructure
         fee_data = [
-            {"class_level": "JSS 1", "tuition": 80000, "boarding": 50000, "development": 15000, "books": 10000},
-            {"class_level": "JSS 2", "tuition": 85000, "boarding": 50000, "development": 15000, "books": 10000},
-            {"class_level": "JSS 3", "tuition": 90000, "boarding": 55000, "development": 15000, "books": 12000},
-            {"class_level": "SS 1", "tuition": 100000, "boarding": 60000, "development": 20000, "books": 15000},
-            {"class_level": "SS 2", "tuition": 110000, "boarding": 60000, "development": 20000, "books": 15000},
-            {"class_level": "SS 3", "tuition": 120000, "boarding": 65000, "development": 20000, "books": 18000},
+            {"class_level": "JSS 1", "tuition": 800000, "boarding": 500000, "development": 150000, "books": 100000},
+            {"class_level": "JSS 2", "tuition": 850000, "boarding": 500000, "development": 150000, "books": 100000},
+            {"class_level": "JSS 3", "tuition": 900000, "boarding": 550000, "development": 150000, "books": 120000},
+            {"class_level": "SS 1", "tuition": 1000000, "boarding": 600000, "development": 200000, "books": 150000},
+            {"class_level": "SS 2", "tuition": 1100000, "boarding": 600000, "development": 200000, "books": 150000},
+            {"class_level": "SS 3", "tuition": 1200000, "boarding": 650000, "development": 200000, "books": 180000},
         ]
         for f in fee_data:
             FeeStructure.objects.update_or_create(
-                class_level=f["class_level"], session="2025/2026", defaults=f
+                class_level=f["class_level"], session="2026", defaults=f
             )
         self.stdout.write("  ✓ Fee structure")
 
@@ -240,12 +253,16 @@ class Command(BaseCommand):
         from fees.models import Payment
         from students.models import Student
         payments_data = [
-            {"reg_no": "FISS/2024/001", "amount": 150000, "date": "2026-02-25", "method": "Bank Transfer", "status": "confirmed", "term": "Term 2, 2025/2026", "receipt_no": "RCP-2026-001", "category": "Full Payment"},
-            {"reg_no": "FISS/2024/004", "amount": 200000, "date": "2026-02-24", "method": "Cash", "status": "confirmed", "term": "Term 2, 2025/2026", "receipt_no": "RCP-2026-002", "category": "Full Payment"},
-            {"reg_no": "FISS/2024/002", "amount": 75000, "date": "2026-02-24", "method": "Mobile Money", "status": "pending", "term": "Term 2, 2025/2026", "receipt_no": "RCP-2026-003", "category": "Tuition"},
-            {"reg_no": "FISS/2024/006", "amount": 150000, "date": "2026-02-23", "method": "Bank Transfer", "status": "confirmed", "term": "Term 2, 2025/2026", "receipt_no": "RCP-2026-004", "category": "Full Payment"},
-            {"reg_no": "FISS/2024/008", "amount": 200000, "date": "2026-02-22", "method": "Bank Transfer", "status": "confirmed", "term": "Term 2, 2025/2026", "receipt_no": "RCP-2026-005", "category": "Full Payment"},
-            {"reg_no": "FISS/2024/007", "amount": 100000, "date": "2026-02-21", "method": "Cash", "status": "pending", "term": "Term 2, 2025/2026", "receipt_no": "RCP-2026-006", "category": "Boarding"},
+            {"reg_no": "FISS/2026/001", "amount": 1500000, "date": "2026-02-25", "method": "Bank Transfer", "status": "confirmed", "term": "Term 2, 2026", "receipt_no": "RCP-2026-001", "category": "Full Payment"},
+            {"reg_no": "FISS/2026/004", "amount": 2000000, "date": "2026-02-24", "method": "Mobile Money", "status": "confirmed", "term": "Term 2, 2026", "receipt_no": "RCP-2026-002", "category": "Full Payment"},
+            {"reg_no": "FISS/2026/002", "amount": 750000, "date": "2026-02-24", "method": "Mobile Money", "status": "pending", "term": "Term 2, 2026", "receipt_no": "RCP-2026-003", "category": "Tuition"},
+            {"reg_no": "FISS/2026/006", "amount": 1500000, "date": "2026-02-23", "method": "Bank Transfer", "status": "confirmed", "term": "Term 2, 2026", "receipt_no": "RCP-2026-004", "category": "Full Payment"},
+            {"reg_no": "FISS/2026/008", "amount": 2000000, "date": "2026-02-22", "method": "Bank Transfer", "status": "confirmed", "term": "Term 2, 2026", "receipt_no": "RCP-2026-005", "category": "Full Payment"},
+            {"reg_no": "FISS/2026/007", "amount": 900000, "date": "2026-02-21", "method": "Cash", "status": "pending", "term": "Term 2, 2026", "receipt_no": "RCP-2026-006", "category": "Boarding"},
+            {"reg_no": "FISS/2026/009", "amount": 1000000, "date": "2026-03-01", "method": "Bank Transfer", "status": "confirmed", "term": "Term 2, 2026", "receipt_no": "RCP-2026-007", "category": "Full Payment"},
+            {"reg_no": "FISS/2026/017", "amount": 1800000, "date": "2026-03-05", "method": "Mobile Money", "status": "confirmed", "term": "Term 2, 2026", "receipt_no": "RCP-2026-008", "category": "Full Payment"},
+            {"reg_no": "FISS/2026/020", "amount": 2300000, "date": "2026-03-08", "method": "Bank Transfer", "status": "confirmed", "term": "Term 2, 2026", "receipt_no": "RCP-2026-009", "category": "Full Payment"},
+            {"reg_no": "FISS/2026/011", "amount": 850000, "date": "2026-03-10", "method": "Cash", "status": "confirmed", "term": "Term 2, 2026", "receipt_no": "RCP-2026-010", "category": "Tuition"},
         ]
         for p in payments_data:
             try:
@@ -270,24 +287,24 @@ class Command(BaseCommand):
     def _seed_timetable(self):
         from academics.models import Timetable, Class, Subject, Teacher
         slots = [
-            ("Monday", 1, "8:00 - 8:45", "JSS 1A", "Mathematics", "asani@farukaktas.edu", "Block A, Room 101"),
-            ("Monday", 2, "8:45 - 9:30", "JSS 1A", "English Language", "neze@farukaktas.edu", "Block A, Room 101"),
-            ("Monday", 3, "9:45 - 10:30", "JSS 1A", "Civic Education", "jokwe@farukaktas.edu", "Block A, Room 101"),
-            ("Monday", 4, "10:30 - 11:15", "JSS 1A", "Computer Science", "tbalogun@farukaktas.edu", "Computer Lab"),
-            ("Monday", 5, "11:30 - 12:15", "JSS 1A", "French", "cnwosu@farukaktas.edu", "Block A, Room 101"),
-            ("Monday", 6, "12:15 - 1:00", "JSS 1A", "Physical Education", "idanjuma@farukaktas.edu", "Sports Field"),
-            ("Tuesday", 1, "8:00 - 8:45", "JSS 1A", "English Language", "neze@farukaktas.edu", "Block A, Room 101"),
-            ("Tuesday", 2, "8:45 - 9:30", "JSS 1A", "History", "sojo@farukaktas.edu", "Block A, Room 101"),
-            ("Tuesday", 3, "9:45 - 10:30", "JSS 1A", "Mathematics", "asani@farukaktas.edu", "Block A, Room 101"),
-            ("Tuesday", 4, "10:30 - 11:15", "JSS 1A", "Agricultural Science", "cade@farukaktas.edu", "Agric Lab"),
-            ("Wednesday", 1, "8:00 - 8:45", "SS 2A", "Physics", "yibrahim@farukaktas.edu", "Physics Lab"),
-            ("Wednesday", 2, "8:45 - 9:30", "SS 2A", "Chemistry", "hmusa@farukaktas.edu", "Chemistry Lab"),
-            ("Wednesday", 3, "9:45 - 10:30", "SS 2A", "Biology", "bokafor@farukaktas.edu", "Biology Lab"),
-            ("Wednesday", 4, "10:30 - 11:15", "SS 2A", "Mathematics", "asani@farukaktas.edu", "Block B, Room 201"),
-            ("Thursday", 1, "8:00 - 8:45", "SS 2A", "Economics", "annamdi@farukaktas.edu", "Block B, Room 201"),
-            ("Thursday", 2, "8:45 - 9:30", "SS 2A", "English Language", "neze@farukaktas.edu", "Block B, Room 201"),
-            ("Friday", 1, "8:00 - 8:45", "SS 2A", "Geography", "fgarba@farukaktas.edu", "Block B, Room 201"),
-            ("Friday", 2, "8:45 - 9:30", "SS 2A", "Computer Science", "tbalogun@farukaktas.edu", "Computer Lab"),
+            ("Monday", 1, "8:00 - 8:45", "JSS 1A", "Mathematics", "jhassan@farukaktas.edu", "Block A, Room 101"),
+            ("Monday", 2, "8:45 - 9:30", "JSS 1A", "English Language", "glema@farukaktas.edu", "Block A, Room 101"),
+            ("Monday", 3, "9:45 - 10:30", "JSS 1A", "Civic Education", "bngowi@farukaktas.edu", "Block A, Room 101"),
+            ("Monday", 4, "10:30 - 11:15", "JSS 1A", "Computer Science", "tmwakasege@farukaktas.edu", "Computer Lab"),
+            ("Monday", 5, "11:30 - 12:15", "JSS 1A", "French", "smalima@farukaktas.edu", "Block A, Room 101"),
+            ("Monday", 6, "12:15 - 1:00", "JSS 1A", "Physical Education", "orashidi@farukaktas.edu", "Sports Field"),
+            ("Tuesday", 1, "8:00 - 8:45", "JSS 1A", "English Language", "glema@farukaktas.edu", "Block A, Room 101"),
+            ("Tuesday", 2, "8:45 - 9:30", "JSS 1A", "History", "dmhina@farukaktas.edu", "Block A, Room 101"),
+            ("Tuesday", 3, "9:45 - 10:30", "JSS 1A", "Mathematics", "jhassan@farukaktas.edu", "Block A, Room 101"),
+            ("Tuesday", 4, "10:30 - 11:15", "JSS 1A", "Agricultural Science", "rkatunzi@farukaktas.edu", "Agric Lab"),
+            ("Wednesday", 1, "8:00 - 8:45", "SS 2A", "Physics", "rmsalilwa@farukaktas.edu", "Physics Lab"),
+            ("Wednesday", 2, "8:45 - 9:30", "SS 2A", "Chemistry", "skapinga@farukaktas.edu", "Chemistry Lab"),
+            ("Wednesday", 3, "9:45 - 10:30", "SS 2A", "Biology", "achande@farukaktas.edu", "Biology Lab"),
+            ("Wednesday", 4, "10:30 - 11:15", "SS 2A", "Mathematics", "jhassan@farukaktas.edu", "Block B, Room 201"),
+            ("Thursday", 1, "8:00 - 8:45", "SS 2A", "Economics", "zmassawe@farukaktas.edu", "Block B, Room 201"),
+            ("Thursday", 2, "8:45 - 9:30", "SS 2A", "English Language", "glema@farukaktas.edu", "Block B, Room 201"),
+            ("Friday", 1, "8:00 - 8:45", "SS 2A", "Geography", "hmpepo@farukaktas.edu", "Block B, Room 201"),
+            ("Friday", 2, "8:45 - 9:30", "SS 2A", "Computer Science", "tmwakasege@farukaktas.edu", "Computer Lab"),
         ]
         for day, period, time, class_name, subject_name, teacher_email, room in slots:
             try:
@@ -327,10 +344,10 @@ class Command(BaseCommand):
     def _seed_lesson_plans(self):
         from academics.models import LessonPlan, Subject, Class, Teacher
         plans = [
-            ("Quadratic Equations", "Mathematics", "SS 2A", "Week 5", "2026-02-25", "asani@farukaktas.edu", "completed", "Solve quadratic equations by factorization, completing the square, and formula.", "Textbook Ch.8, graph paper"),
-            ("Essay Writing", "English Language", "JSS 3A", "Week 5", "2026-02-26", "neze@farukaktas.edu", "completed", "Write a formal essay on the importance of education.", "Writing workbook, example essays"),
-            ("Newton's Laws", "Physics", "SS 2A", "Week 6", "2026-03-04", "yibrahim@farukaktas.edu", "upcoming", "Understand and apply Newton's three laws of motion.", "Lab equipment, worked examples"),
-            ("Photosynthesis", "Biology", "SS 1A", "Week 6", "2026-03-05", "bokafor@farukaktas.edu", "upcoming", "Explain the process of photosynthesis in plants.", "Microscope, leaf samples"),
+            ("Quadratic Equations", "Mathematics", "SS 2A", "Week 5", "2026-02-25", "jhassan@farukaktas.edu", "completed", "Solve quadratic equations by factorization, completing the square, and formula.", "Textbook Ch.8, graph paper"),
+            ("Essay Writing", "English Language", "JSS 3A", "Week 5", "2026-02-26", "glema@farukaktas.edu", "completed", "Write a formal essay on the importance of education.", "Writing workbook, example essays"),
+            ("Newton's Laws", "Physics", "SS 2A", "Week 6", "2026-03-04", "rmsalilwa@farukaktas.edu", "upcoming", "Understand and apply Newton's three laws of motion.", "Lab equipment, worked examples"),
+            ("Photosynthesis", "Biology", "SS 1A", "Week 6", "2026-03-05", "achande@farukaktas.edu", "upcoming", "Explain the process of photosynthesis in plants.", "Microscope, leaf samples"),
         ]
         for topic, subject_name, class_name, week, date, teacher_email, status, objectives, resources in plans:
             try:
@@ -351,9 +368,9 @@ class Command(BaseCommand):
         from students.models import Student
         from academics.models import Class, Subject
         results_data = [
-            {"reg_no": "FISS/2024/001", "class": "JSS 3A", "term": "Term 2, 2025/2026", "position": 1, "average": 85.75, "grade": "A", "status": "promoted",
+            {"reg_no": "FISS/2026/001", "class": "JSS 3A", "term": "Term 2, 2026", "position": 1, "average": 85.75, "grade": "A", "status": "promoted",
              "subjects": [("Mathematics", 24, 61), ("English Language", 22, 56), ("Physics", 26, 66), ("Biology", 25, 63)]},
-            {"reg_no": "FISS/2024/006", "class": "SS 1A", "term": "Term 2, 2025/2026", "position": 2, "average": 88.75, "grade": "A", "status": "promoted",
+            {"reg_no": "FISS/2026/006", "class": "SS 1A", "term": "Term 2, 2026", "position": 2, "average": 88.75, "grade": "A", "status": "promoted",
              "subjects": [("Mathematics", 27, 61), ("English Language", 28, 62), ("Physics", 26, 59), ("Economics", 27, 65)]},
         ]
         for r in results_data:
@@ -361,7 +378,7 @@ class Command(BaseCommand):
                 student = Student.objects.get(reg_no=r["reg_no"])
                 cls = Class.objects.get(name=r["class"])
                 result, _ = ExamResult.objects.update_or_create(
-                    student=student, term=r["term"], academic_session="2025/2026",
+                    student=student, term=r["term"], academic_session="2026",
                     defaults={"student_class": cls, "average": r["average"], "grade": r["grade"], "position": r["position"], "status": r["status"]},
                 )
                 for subject_name, ca, exam in r["subjects"]:
@@ -419,9 +436,9 @@ class Command(BaseCommand):
         from core.models import UserProfile
         users_data = [
             {"username": "admin@farukaktas.edu", "email": "admin@farukaktas.edu", "first_name": "Ibrahim", "last_name": "Farukaktas", "password": "admin123", "role": "super_admin", "is_staff": True, "is_superuser": True},
-            {"username": "hauwa@farukaktas.edu", "email": "hauwa@farukaktas.edu", "first_name": "Hauwa", "last_name": "Mohammed", "password": "admin123", "role": "admin"},
-            {"username": "asani@farukaktas.edu", "email": "asani@farukaktas.edu", "first_name": "Abubakar", "last_name": "Sani", "password": "teacher123", "role": "teacher"},
-            {"username": "musa@farukaktas.edu", "email": "musa@farukaktas.edu", "first_name": "Musa", "last_name": "Abdullahi", "password": "accountant123", "role": "accountant"},
+            {"username": "zawadi@farukaktas.edu", "email": "zawadi@farukaktas.edu", "first_name": "Zawadi", "last_name": "Nyerere", "password": "admin123", "role": "admin"},
+            {"username": "jhassan@farukaktas.edu", "email": "jhassan@farukaktas.edu", "first_name": "Juma", "last_name": "Hassan", "password": "teacher123", "role": "teacher"},
+            {"username": "omari@farukaktas.edu", "email": "omari@farukaktas.edu", "first_name": "Omari", "last_name": "Abdallah", "password": "accountant123", "role": "accountant"},
         ]
         for u in users_data:
             role = u.pop("role")

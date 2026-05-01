@@ -9,6 +9,8 @@ from .views import (
     AttendanceViewSet,
     LessonPlanViewSet,
     AcademicCalendarViewSet,
+    StudentAttendanceViewSet,
+    TeacherAttendanceViewSet,
 )
 
 router = DefaultRouter()
@@ -20,5 +22,7 @@ router.register("timetable", TimetableViewSet)
 router.register("attendance", AttendanceViewSet)
 router.register("lesson-plans", LessonPlanViewSet)
 router.register("academic-calendar", AcademicCalendarViewSet)
+router.register("student-attendance", StudentAttendanceViewSet, basename="student-attendance")
+router.register("teacher-attendance", TeacherAttendanceViewSet)
 
 urlpatterns = [path("", include(router.urls))]

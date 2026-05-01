@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Student, ParentGuardian, StudentDocument, AcademicHistory
+from .models import Student, ParentGuardian, StudentDocument, AcademicHistory, EmergencyContact
 
 
 @admin.register(Student)
@@ -12,3 +12,4 @@ class StudentAdmin(admin.ModelAdmin):
 admin.site.register(ParentGuardian)
 admin.site.register(StudentDocument)
 admin.site.register(AcademicHistory)
+admin.site.register(EmergencyContact)

@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Subject, Teacher, Class, TeacherAssignment, Timetable, Attendance, LessonPlan, AcademicCalendar
+from .models import Subject, Teacher, Class, TeacherAssignment, Timetable, Attendance, LessonPlan, AcademicCalendar, StudentAttendance, TeacherAttendance
 
 
 class SubjectSerializer(serializers.ModelSerializer):
@@ -9,6 +9,7 @@ class SubjectSerializer(serializers.ModelSerializer):
     class Meta:
         model = Subject
         fields = "__all__"
+        read_only_fields = ["id"]
 
     def get_teacher_names(self, obj):
         return list(obj.teachers.values_list("name", flat=True))
@@ -26,8 +27,8 @@ class TeacherListSerializer(serializers.ModelSerializer):
         model = Teacher
         fields = [
             "id", "name", "email", "phone", "gender", "qualification",
-            "join_date", "department", "years_of_experience", "status",
-            "subject_names", "assigned_class_names", "class_teacher_of",
+            "join_date", "department", "years_of_experience", "salary",
+            "status", "subjects", "subject_names", "assigned_class_names", "class_teacher_of",
         ]
 
     def get_subject_names(self, obj):
@@ -48,6 +49,7 @@ class TeacherListSerializer(serializers.ModelSerializer):
 class TeacherDetailSerializer(TeacherListSerializer):
     class Meta(TeacherListSerializer.Meta):
         fields = "__all__"
+        read_only_fields = ["id"]
 
 
 class ClassListSerializer(serializers.ModelSerializer):
@@ -73,6 +75,7 @@ class ClassListSerializer(serializers.ModelSerializer):
 class ClassDetailSerializer(ClassListSerializer):
     class Meta(ClassListSerializer.Meta):
         fields = "__all__"
+        read_only_fields = ["id"]
 
 
 class TeacherAssignmentSerializer(serializers.ModelSerializer):
@@ -84,6 +87,7 @@ class TeacherAssignmentSerializer(serializers.ModelSerializer):
     class Meta:
         model = TeacherAssignment
         fields = "__all__"
+        read_only_fields = ["id"]
 
 
 class TimetableSerializer(serializers.ModelSerializer):
@@ -94,6 +98,25 @@ class TimetableSerializer(serializers.ModelSerializer):
     class Meta:
         model = Timetable
         fields = "__all__"
+        read_only_fields = ["id"]
+
+    def validate(self, data):
+        teacher = data.get("teacher")
+        day = data.get("day")
+        period = data.get("period")
+        instance = self.instance  # None on create, existing object on update
+
+        if teacher and day and period is not None:
+            qs = Timetable.objects.filter(teacher=teacher, day=day, period=period)
+            if instance:
+                qs = qs.exclude(pk=instance.pk)
+            if qs.exists():
+                conflict = qs.select_related("student_class").first()
+                raise serializers.ValidationError(
+                    f"{teacher.name} is already teaching {conflict.student_class.name} "
+                    f"at {day} Period {period}. Please choose a different slot."
+                )
+        return data
 
 
 class AttendanceSerializer(serializers.ModelSerializer):
@@ -104,6 +127,7 @@ class AttendanceSerializer(serializers.ModelSerializer):
     class Meta:
         model = Attendance
         fields = "__all__"
+        read_only_fields = ["id", "total_students", "attendance_rate"]
 
 
 class LessonPlanSerializer(serializers.ModelSerializer):
@@ -114,9 +138,35 @@ class LessonPlanSerializer(serializers.ModelSerializer):
     class Meta:
         model = LessonPlan
         fields = "__all__"
+        read_only_fields = ["id"]
 
 
 class AcademicCalendarSerializer(serializers.ModelSerializer):
     class Meta:
         model = AcademicCalendar
         fields = "__all__"
+        read_only_fields = ["id"]
+
+
+class StudentAttendanceSerializer(serializers.ModelSerializer):
+    student_name = serializers.SerializerMethodField()
+    student_reg_no = serializers.CharField(source="student.reg_no", read_only=True)
+    class_name = serializers.CharField(source="student_class.name", read_only=True)
+
+    class Meta:
+        model = StudentAttendance
+        fields = "__all__"
+        read_only_fields = ["id"]
+
+    def get_student_name(self, obj):
+        return f"{obj.student.first_name} {obj.student.last_name}"
+
+
+class TeacherAttendanceSerializer(serializers.ModelSerializer):
+    teacher_name = serializers.CharField(source="teacher.name", read_only=True)
+    teacher_department = serializers.CharField(source="teacher.department", read_only=True)
+
+    class Meta:
+        model = TeacherAttendance
+        fields = "__all__"
+        read_only_fields = ["id"]

@@ -50,12 +50,11 @@ class Teacher(models.Model):
 
 
 class Class(models.Model):
-    SECTION_CHOICES = [("Junior", "Junior"), ("Senior", "Senior")]
     STATUS_CHOICES = [("active", "Active"), ("inactive", "Inactive")]
 
     name = models.CharField(max_length=50, unique=True)
-    section = models.CharField(max_length=20, choices=SECTION_CHOICES)
-    level = models.CharField(max_length=20, help_text="e.g. JSS 1, SS 2")
+    section = models.CharField(max_length=50)
+    level = models.CharField(max_length=20, help_text="e.g. Std 1, Form 2")
     arm = models.CharField(max_length=5, help_text="e.g. A, B, C")
     capacity = models.IntegerField(default=40)
     room = models.CharField(max_length=100, blank=True)
@@ -144,6 +143,58 @@ class Attendance(models.Model):
     def attendance_rate(self):
         total = self.total_students
         return round((self.present / total) * 100, 1) if total > 0 else 0
+
+
+class StudentAttendance(models.Model):
+    STATUS_CHOICES = [
+        ("present", "Present"),
+        ("absent", "Absent"),
+        ("late", "Late"),
+    ]
+    date = models.DateField()
+    student = models.ForeignKey(
+        "students.Student",
+        on_delete=models.CASCADE,
+        related_name="attendance_records",
+    )
+    student_class = models.ForeignKey(
+        Class,
+        on_delete=models.CASCADE,
+        related_name="student_attendance_records",
+    )
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="present")
+    note = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        ordering = ["-date", "student__last_name", "student__first_name"]
+        unique_together = ["date", "student"]
+
+    def __str__(self):
+        return f"{self.student.full_name} — {self.date} — {self.status}"
+
+
+class TeacherAttendance(models.Model):
+    STATUS_CHOICES = [
+        ("present", "Present"),
+        ("absent", "Absent"),
+        ("late", "Late"),
+        ("on_leave", "On Leave"),
+    ]
+    date = models.DateField()
+    teacher = models.ForeignKey(
+        Teacher,
+        on_delete=models.CASCADE,
+        related_name="attendance_records",
+    )
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="present")
+    note = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        ordering = ["-date", "teacher__name"]
+        unique_together = ["date", "teacher"]
+
+    def __str__(self):
+        return f"{self.teacher.name} — {self.date} — {self.status}"
 
 
 class LessonPlan(models.Model):
