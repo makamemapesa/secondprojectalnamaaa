@@ -1,5 +1,6 @@
 "use client"
 
+import { useEffect, useState } from "react"
 import { Bell, Search } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -12,10 +13,21 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { notifications } from "@/lib/mock-data"
+import { api, getResults } from "@/lib/api-client"
 
 export function DashboardHeader({ title, description }: { title: string; description?: string }) {
-  const unreadCount = notifications.filter((n) => !n.read).length
+  const [unreadCount, setUnreadCount] = useState(0)
+  const [recentNotifications, setRecentNotifications] = useState<any[]>([])
+
+  useEffect(() => {
+    api.get("/api/notifications/?read=false&page_size=4")
+      .then(r => {
+        const items = getResults(r.data)
+        setUnreadCount(items.length)
+        setRecentNotifications(items)
+      })
+      .catch(() => {})
+  }, [])
 
   return (
     <header className="flex flex-col gap-4 border-b border-border bg-card px-6 py-4 md:flex-row md:items-center md:justify-between">
@@ -54,7 +66,11 @@ export function DashboardHeader({ title, description }: { title: string; descrip
               Notifications
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            {notifications.slice(0, 4).map((notification) => (
+            {recentNotifications.length === 0 ? (
+              <DropdownMenuItem disabled className="text-sm text-muted-foreground justify-center py-3">
+                No unread notifications
+              </DropdownMenuItem>
+            ) : recentNotifications.map((notification) => (
               <DropdownMenuItem key={notification.id} className="flex flex-col items-start gap-1 py-3">
                 <div className="flex items-center gap-2 w-full">
                   <span className="text-sm font-medium">{notification.title}</span>

@@ -1,10 +1,13 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
+import { useUser } from "@/contexts/user-context"
 import { api } from "@/lib/api-client"
 import {
-  School, BookOpen, Shield, Bell, Save, CheckCircle2,
+  School, BookOpen, Shield, Bell, Save, CheckCircle2, Plus, Trash2,
 } from "lucide-react"
+import { type GradeBand, DEFAULT_GRADE_BANDS } from "@/hooks/use-grade-config"
 import { DashboardHeader } from "@/components/dashboard-header"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -28,6 +31,12 @@ function SavedBanner() {
 }
 
 export default function SettingsPage() {
+  const { user, loading: authLoading } = useUser()
+  const router = useRouter()
+  useEffect(() => {
+    if (!authLoading && user && !["super_admin", "admin"].includes(user.role)) router.replace("/dashboard")
+  }, [user, authLoading, router])
+
   const [saved, setSaved] = useState<string | null>(null)
 
   // School Info
@@ -36,22 +45,65 @@ export default function SettingsPage() {
     shortName: "FISS",
     email: "admin@farukaktas.edu",
     phone: "+234 800 000 0000",
-    address: "1 School Road, Farukaktas, Nigeria",
+    address: "1 School Road, Farukaktas, Tanzania",
     motto: "Knowledge, Integrity, Excellence",
     website: "https://farukaktas.edu",
   })
 
   // Academic Settings
   const [academic, setAcademic] = useState({
-    currentSession: "2025/2026",
+    currentSession: "2026",
     currentTerm: "Term 2",
     termStart: "2026-01-13",
     termEnd: "2026-04-18",
-    gradingA: "70",
-    gradingB: "60",
-    gradingC: "50",
-    gradingD: "40",
   })
+  const [gradeBands, setGradeBands] = useState<GradeBand[]>(DEFAULT_GRADE_BANDS)
+
+  // Load from API on mount
+  useEffect(() => {
+    if (authLoading || !user) return
+    if (!["super_admin", "admin"].includes(user.role)) return
+    api.get("/api/settings/")
+      .then(r => {
+        const d = Array.isArray(r.data) ? r.data[0] : r.data
+        if (!d) return
+        setSchool(prev => ({
+          ...prev,
+          name:      d.schoolName   || prev.name,
+          shortName: d.shortName    || prev.shortName,
+          email:     d.email        || prev.email,
+          phone:     d.phone        || prev.phone,
+          address:   d.address      || prev.address,
+          motto:     d.motto        || prev.motto,
+          website:   d.website      || prev.website,
+        }))
+        setAcademic(prev => ({
+          ...prev,
+          currentSession: d.academicSession || prev.currentSession,
+          currentTerm:    d.currentTerm     || prev.currentTerm,
+          termStart:      d.termStartDate   || prev.termStart,
+          termEnd:        d.termEndDate     || prev.termEnd,
+        }))
+        if (Array.isArray(d.gradeBands) && d.gradeBands.length) {
+          setGradeBands(d.gradeBands)
+        } else if (d.gradeA != null) {
+          setGradeBands([
+            { grade: "A", min: Number(d.gradeA) || 75, remark: "Excellent" },
+            { grade: "B", min: Number(d.gradeB) || 65, remark: "Good" },
+            { grade: "C", min: Number(d.gradeC) || 55, remark: "Average" },
+            { grade: "D", min: Number(d.gradeD) || 45, remark: "Below Average" },
+            { grade: "F", min: 0, remark: "Fail" },
+          ])
+        }
+        if (d.securitySettings && typeof d.securitySettings === "object") {
+          setSecurity(prev => ({ ...prev, ...(d.securitySettings as typeof prev) }))
+        }
+        if (d.notificationSettings && typeof d.notificationSettings === "object") {
+          setNotifSettings(prev => ({ ...prev, ...(d.notificationSettings as typeof prev) }))
+        }
+      })
+      .catch(() => {})
+  }, [user, authLoading])
 
   // Security
   const [security, setSecurity] = useState({
@@ -73,14 +125,39 @@ export default function SettingsPage() {
   })
 
   const save = (tab: string) => {
-    const payload = tab === "school" ? school
-      : tab === "academic" ? academic
-      : tab === "security" ? security
-      : notifSettings
+    if (!user || !["super_admin", "admin"].includes(user.role)) return
+    let payload: Record<string, unknown>
+    if (tab === "school") {
+      payload = {
+        schoolName:    school.name,
+        shortName:     school.shortName,
+        email:         school.email,
+        phone:         school.phone,
+        address:       school.address,
+        motto:         school.motto,
+        website:       school.website,
+      }
+    } else if (tab === "academic") {
+      const sorted = [...gradeBands].sort((a, b) => b.min - a.min)
+      payload = {
+        academicSession: academic.currentSession,
+        currentTerm:     academic.currentTerm,
+        termStartDate:   academic.termStart,
+        termEndDate:     academic.termEnd,
+        gradeBands:      sorted,
+      }
+    } else if (tab === "security") {
+      payload = { securitySettings: security }
+    } else {
+      payload = { notificationSettings: notifSettings }
+    }
     api.patch("/api/settings/", payload).catch(() => {})
     setSaved(tab)
     setTimeout(() => setSaved(null), 3000)
   }
+
+  if (authLoading || !user) return null
+  if (!["super_admin", "admin"].includes(user.role)) return null
 
   return (
     <div className="flex flex-col gap-6 p-4 md:p-6">
@@ -156,7 +233,13 @@ export default function SettingsPage() {
                     <Select value={academic.currentSession} onValueChange={(v) => setAcademic((a) => ({ ...a, currentSession: v }))}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        {["2024/2025","2025/2026","2026/2027"].map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                        {(() => {
+                          const baseYear = parseInt(academic.currentSession.split("/")[0]) || 2025
+                          return Array.from({ length: 5 }, (_, i) => {
+                            const y = baseYear - 2 + i
+                            return `${y}/${y + 1}`
+                          }).map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)
+                        })()}
                       </SelectContent>
                     </Select>
                   </div>
@@ -181,16 +264,74 @@ export default function SettingsPage() {
               </div>
               <Separator />
               <div>
-                <p className="mb-3 text-sm font-medium text-muted-foreground uppercase tracking-wide">Grading Scale (minimum score for grade)</p>
-                <div className="grid gap-4 sm:grid-cols-4">
-                  {([["A", "gradingA"], ["B", "gradingB"], ["C", "gradingC"], ["D", "gradingD"]] as [string, keyof typeof academic][]).map(([grade, key]) => (
-                    <div key={grade} className="grid gap-1.5">
-                      <Label>Grade {grade} (%)</Label>
-                      <Input type="number" min={0} max={100} value={academic[key]} onChange={(e) => setAcademic((a) => ({ ...a, [key]: e.target.value }))} />
-                    </div>
-                  ))}
+                <div className="mb-3 flex items-center justify-between">
+                  <p className="text-sm font-medium text-muted-foreground uppercase tracking-wide">Grade Bands</p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="gap-1.5"
+                    onClick={() => setGradeBands(prev => [...prev, { grade: "", min: 0, remark: "" }])}
+                  >
+                    <Plus className="h-3.5 w-3.5" />Add Grade
+                  </Button>
                 </div>
-                <p className="mt-2 text-xs text-muted-foreground">F = below Grade D threshold</p>
+                <p className="mb-3 text-xs text-muted-foreground">
+                  Define any grades your school uses (e.g. A, B+, C, E, S, P, A1, B3…). Each grade activates when the score is ≥ the minimum. Sorted automatically.
+                </p>
+                <div className="rounded-md border overflow-hidden">
+                  <table className="w-full text-sm">
+                    <thead className="bg-muted/40">
+                      <tr>
+                        <th className="px-3 py-2 text-left font-medium">Grade</th>
+                        <th className="px-3 py-2 text-left font-medium">Min Score (%)</th>
+                        <th className="px-3 py-2 text-left font-medium">Remark</th>
+                        <th className="px-3 py-2 w-10" />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {gradeBands.map((band, i) => (
+                        <tr key={i} className="border-t">
+                          <td className="px-3 py-2">
+                            <Input
+                              className="h-8 w-20 font-semibold"
+                              value={band.grade}
+                              placeholder="A"
+                              onChange={e => setGradeBands(prev => prev.map((b, j) => j === i ? { ...b, grade: e.target.value } : b))}
+                            />
+                          </td>
+                          <td className="px-3 py-2">
+                            <Input
+                              className="h-8 w-24"
+                              type="number"
+                              min={0}
+                              max={100}
+                              value={band.min}
+                              onChange={e => setGradeBands(prev => prev.map((b, j) => j === i ? { ...b, min: Number(e.target.value) } : b))}
+                            />
+                          </td>
+                          <td className="px-3 py-2">
+                            <Input
+                              className="h-8"
+                              value={band.remark ?? ""}
+                              placeholder="e.g. Excellent"
+                              onChange={e => setGradeBands(prev => prev.map((b, j) => j === i ? { ...b, remark: e.target.value } : b))}
+                            />
+                          </td>
+                          <td className="px-3 py-2">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-destructive hover:text-destructive"
+                              onClick={() => setGradeBands(prev => prev.filter((_, j) => j !== i))}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
               <div className="flex items-center gap-4 pt-2">
                 <Button className="gap-1.5" onClick={() => save("academic")}><Save className="h-4 w-4" />Save Changes</Button>

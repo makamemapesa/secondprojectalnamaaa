@@ -6,7 +6,6 @@ import { Eye, EyeOff, Lock, Mail } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import axios from "axios"
 import { setTokens } from "@/lib/auth"
 
@@ -14,7 +13,6 @@ const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 
 export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
-  const [role, setRole] = useState("")
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
   const emailRef = useRef<HTMLInputElement>(null)
@@ -26,11 +24,15 @@ export default function LoginPage() {
     setIsLoading(true)
     setError("")
     try {
-      const res = await axios.post(`${API}/api/auth/token/`, {
-        username: emailRef.current?.value,
-        password: passwordRef.current?.value,
-      })
-      setTokens(res.data.access, res.data.refresh)
+      // withCredentials so the browser stores the httpOnly refresh cookie
+      // that the backend sets in the Set-Cookie response header.
+      const res = await axios.post(
+        `${API}/api/auth/token/`,
+        { username: emailRef.current?.value, password: passwordRef.current?.value },
+        { withCredentials: true }
+      )
+      // Only the access token is returned in the body; refresh is in the cookie.
+      setTokens(res.data.access)
       router.push("/dashboard")
     } catch {
       setError("Invalid email or password. Please try again.")
@@ -114,25 +116,6 @@ export default function LoginPage() {
 
           <form onSubmit={handleLogin} className="flex flex-col gap-5">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="role" className="text-sm font-medium text-foreground">
-                Sign in as
-              </Label>
-              <Select value={role} onValueChange={setRole}>
-                <SelectTrigger id="role" className="bg-card">
-                  <SelectValue placeholder="Select your role" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="super_admin">Super Administrator</SelectItem>
-                  <SelectItem value="admin">School Administrator</SelectItem>
-                  <SelectItem value="teacher">Teacher</SelectItem>
-                  <SelectItem value="accountant">Accountant / Bursar</SelectItem>
-                  <SelectItem value="parent">Parent / Guardian</SelectItem>
-                  <SelectItem value="student">Student</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="flex flex-col gap-2">
               <Label htmlFor="email" className="text-sm font-medium text-foreground">
                 Email Address
               </Label>
@@ -200,7 +183,6 @@ export default function LoginPage() {
             <div className="flex flex-col gap-1 text-xs text-muted-foreground">
               <span>Email: admin@farukaktas.edu</span>
               <span>Password: admin123</span>
-              <span>Role: Super Administrator</span>
             </div>
           </div>
 

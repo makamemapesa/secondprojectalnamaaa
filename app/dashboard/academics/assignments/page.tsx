@@ -1,6 +1,8 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
+import { useUser } from "@/contexts/user-context"
 import { api, getResults } from "@/lib/api-client"
 import {
   Search, Plus, Edit, Trash2, UserCheck, BookOpen, Users, Building2, CheckCircle2,
@@ -23,6 +25,12 @@ import {
 import { Label } from "@/components/ui/label"
 
 export default function AssignmentsPage() {
+  const { user, loading: authLoading } = useUser()
+  const router = useRouter()
+  useEffect(() => {
+    if (!authLoading && user && !["super_admin", "admin"].includes(user.role)) router.replace("/dashboard")
+  }, [user, authLoading, router])
+
   const [assignments, setAssignments] = useState<any[]>([])
   const [classes, setClasses] = useState<any[]>([])
   const [subjects, setSubjects] = useState<any[]>([])
@@ -32,13 +40,17 @@ export default function AssignmentsPage() {
   const [open, setOpen] = useState(false)
   const [editTarget, setEditTarget] = useState<any>(null)
   const [form, setForm] = useState({ class: "", subject: "", teacherId: "" })
+  const [saveLoading, setSaveLoading] = useState(false)
+  const [saveError, setSaveError] = useState("")
 
   useEffect(() => {
+    if (authLoading || !user) return
+    if (!["super_admin", "admin"].includes(user.role)) return
     api.get("/api/teacher-assignments/").then(r => setAssignments(getResults(r.data))).catch(() => {})
     api.get("/api/classes/").then(r => setClasses(getResults(r.data))).catch(() => {})
     api.get("/api/subjects/").then(r => setSubjects(getResults(r.data))).catch(() => {})
     api.get("/api/teachers/").then(r => setTeachersExtended(getResults(r.data))).catch(() => {})
-  }, [])
+  }, [user, authLoading])
 
   const departments = Array.from(new Set(teachersExtended.map((t) => t.department).filter(Boolean)))
 
@@ -53,34 +65,46 @@ export default function AssignmentsPage() {
     )
   })
 
-  const openAdd = () => { setEditTarget(null); setForm({ class: "", subject: "", teacherId: "" }); setOpen(true) }
+  const openAdd = () => { setEditTarget(null); setForm({ class: "", subject: "", teacherId: "" }); setSaveError(""); setOpen(true) }
   const openEdit = (a: any) => {
     setEditTarget(a)
-    setForm({ class: a.className || a.class, subject: a.subjectName || a.subject, teacherId: String(a.teacherId || a.teacher?.id || "") })
+    setForm({ class: String(a.studentClass), subject: String(a.subject), teacherId: String(a.teacher || "") })
+    setSaveError("")
     setOpen(true)
   }
   const handleSave = () => {
+    if (!user || !["super_admin", "admin"].includes(user.role)) return
     const teacher = teachersExtended.find((t) => String(t.id) === form.teacherId)
     const payload = { student_class: form.class, subject: form.subject, teacher: form.teacherId }
+    setSaveLoading(true); setSaveError("")
     if (editTarget) {
       api.patch(`/api/teacher-assignments/${editTarget.id}/`, payload)
-        .then(r => setAssignments((prev) => prev.map((a) => a.id === editTarget.id
-          ? { ...a, ...r.data, teacherName: teacher?.name, className: form.class, subjectName: form.subject }
-          : a)))
-        .catch(() => {})
+        .then(r => {
+          setAssignments((prev) => prev.map((a) => a.id === editTarget.id
+            ? { ...a, ...r.data, teacherName: teacher?.name, className: form.class, subjectName: form.subject }
+            : a))
+          setOpen(false)
+        })
+        .catch(() => setSaveError("Failed to save assignment."))
+        .finally(() => setSaveLoading(false))
     } else {
       api.post("/api/teacher-assignments/", payload)
-        .then(r => setAssignments((prev) => [...prev, r.data]))
-        .catch(() => {})
+        .then(r => { setAssignments((prev) => [...prev, r.data]); setOpen(false) })
+        .catch(() => setSaveError("Failed to create assignment."))
+        .finally(() => setSaveLoading(false))
     }
-    setOpen(false)
   }
   const handleDelete = (id: string | number) => {
-    api.delete(`/api/teacher-assignments/${id}/`).catch(() => {})
-    setAssignments((prev) => prev.filter((a) => a.id !== id))
+    if (!user || !["super_admin", "admin"].includes(user.role)) return
+    api.delete(`/api/teacher-assignments/${id}/`)
+      .then(() => setAssignments((prev) => prev.filter((a) => a.id !== id)))
+      .catch(() => {})
   }
 
   const depCounts = departments.map((d) => ({ dept: d, count: assignments.filter((a) => a.department === d).length }))
+
+  if (authLoading || !user) return null
+  if (!["super_admin", "admin"].includes(user.role)) return null
 
   return (
     <div className="flex flex-col gap-6 p-4 md:p-6">
@@ -91,7 +115,7 @@ export default function AssignmentsPage() {
         {[
           { label: "Total Assignments", value: assignments.length, icon: CheckCircle2, color: "text-primary", bg: "bg-primary/10" },
           { label: "Teachers Assigned", value: new Set(assignments.map((a) => a.teacherId)).size, icon: UserCheck, color: "text-accent", bg: "bg-accent/10" },
-          { label: "Classes Covered", value: new Set(assignments.map((a) => a.class)).size, icon: Users, color: "text-blue-600", bg: "bg-blue-500/10" },
+          { label: "Classes Covered", value: new Set(assignments.map((a) => a.className)).size, icon: Users, color: "text-blue-600", bg: "bg-blue-500/10" },
           { label: "Departments", value: departments.length, icon: Building2, color: "text-purple-600", bg: "bg-purple-500/10" },
         ].map(({ label, value, icon: Icon, color, bg }) => (
           <Card key={label}>
@@ -210,14 +234,14 @@ export default function AssignmentsPage() {
               <Label>Class</Label>
               <Select value={form.class} onValueChange={(v) => setForm((f) => ({ ...f, class: v }))}>
                 <SelectTrigger><SelectValue placeholder="Select class" /></SelectTrigger>
-                <SelectContent>{classes.map((c) => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}</SelectContent>
+                <SelectContent>{classes.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}</SelectContent>
               </Select>
             </div>
             <div className="grid gap-1.5">
               <Label>Subject</Label>
               <Select value={form.subject} onValueChange={(v) => setForm((f) => ({ ...f, subject: v }))}>
                 <SelectTrigger><SelectValue placeholder="Select subject" /></SelectTrigger>
-                <SelectContent>{subjects.filter((s) => s.status === "active").map((s) => <SelectItem key={s.id} value={s.name}>{s.name}</SelectItem>)}</SelectContent>
+                <SelectContent>{subjects.filter((s) => s.status === "active").map((s) => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}</SelectContent>
               </Select>
             </div>
             <div className="grid gap-1.5">
@@ -228,10 +252,11 @@ export default function AssignmentsPage() {
               </Select>
             </div>
           </div>
+          {saveError && <p className="text-xs text-destructive px-1">{saveError}</p>}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button onClick={handleSave} disabled={!form.class || !form.subject || !form.teacherId}>
-              {editTarget ? "Save Changes" : "Create Assignment"}
+            <Button variant="outline" onClick={() => setOpen(false)} disabled={saveLoading}>Cancel</Button>
+            <Button onClick={handleSave} disabled={!form.class || !form.subject || !form.teacherId || saveLoading}>
+              {saveLoading ? "Saving..." : editTarget ? "Save Changes" : "Create Assignment"}
             </Button>
           </DialogFooter>
         </DialogContent>

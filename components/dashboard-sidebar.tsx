@@ -1,27 +1,15 @@
 "use client"
 
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { useState, useEffect } from "react"
 import {
-  LayoutDashboard,
-  Users,
-  GraduationCap,
-  BookOpen,
-  ClipboardList,
-  CreditCard,
-  Bell,
-  Settings,
   ChevronDown,
   Menu,
   X,
   LogOut,
-  School,
-  BarChart3,
-  FileText,
-  UserCog,
-  Shield,
-  Heart,
+  Settings as SettingsIcon,
+  User,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -30,6 +18,8 @@ import { Badge } from "@/components/ui/badge"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
 import { api, getResults } from "@/lib/api-client"
+import { useUser } from "@/contexts/user-context"
+import { getNavigationForRole, NavItem as NavigationItem } from "@/lib/navigation"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,87 +33,8 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible"
 
-const navigation = [
-  {
-    label: "Dashboard",
-    href: "/dashboard",
-    icon: LayoutDashboard,
-  },
-  {
-    label: "User Management",
-    href: "/dashboard/users",
-    icon: UserCog,
-  },
-  {
-    label: "Students",
-    icon: GraduationCap,
-    children: [
-      { label: "All Students", href: "/dashboard/students" },
-      { label: "New Registration", href: "/dashboard/students/register" },
-        { label: "Promotions", href: "/dashboard/students/promotions" },
-    ],
-  },
-  {
-    label: "Donors & Sponsors",
-    href: "/dashboard/donors",
-    icon: Heart,
-  },
-  {
-    label: "Academics",
-    icon: BookOpen,
-    children: [
-      { label: "Classes", href: "/dashboard/academics/classes" },
-      { label: "Subjects", href: "/dashboard/academics/subjects" },
-      { label: "Teacher Assignment", href: "/dashboard/academics/assignments" },
-      { label: "Teachers", href: "/dashboard/academics/teachers" },
-      { label: "Timetable", href: "/dashboard/academics/timetable" },
-      { label: "Attendance", href: "/dashboard/academics/attendance" },
-      { label: "Lesson Plans", href: "/dashboard/academics/lesson-plans" },
-    ],
-  },
-  {
-    label: "Examinations",
-    icon: ClipboardList,
-    children: [
-      { label: "Marks Entry", href: "/dashboard/exams/marks" },
-      { label: "Results", href: "/dashboard/exams/results" },
-      { label: "Report Cards", href: "/dashboard/exams/reports" },
-      { label: "Merit List", href: "/dashboard/exams/merit" },
-    ],
-  },
-  {
-    label: "Fees & Payments",
-    icon: CreditCard,
-    children: [
-      { label: "Fee Structure", href: "/dashboard/fees/structure" },
-      { label: "Payments", href: "/dashboard/fees/payments" },
-      { label: "Outstanding", href: "/dashboard/fees/outstanding" },
-    ],
-  },
-  {
-    label: "Reports & Analytics",
-    href: "/dashboard/reports",
-    icon: BarChart3,
-  },
-  {
-    label: "Notifications",
-    href: "/dashboard/notifications",
-    icon: Bell,
-  },
-  {
-    label: "Audit Logs",
-    href: "/dashboard/audit",
-    icon: Shield,
-  },
-  {
-    label: "Settings",
-    href: "/dashboard/settings",
-    icon: Settings,
-  },
-]
-
 interface NavItemProps {
-  item: (typeof navigation)[number]
+  item: NavigationItem
   collapsed: boolean
   unreadCount?: number
 }
@@ -212,6 +123,11 @@ export function DashboardSidebar() {
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
+  const { user, loading, logout } = useUser()
+  const router = useRouter()
+
+  // Get navigation items based on user role
+  const navigation = getNavigationForRole(user?.role)
 
   useEffect(() => {
     api.get("/api/notifications/?read=false").then(r => {
@@ -219,6 +135,29 @@ export function DashboardSidebar() {
       setUnreadCount(items.length)
     }).catch(() => {})
   }, [])
+
+  // Get user initials
+  const getUserInitials = () => {
+    if (!user) return "?"
+    return `${user.firstName?.[0] || ""}${user.lastName?.[0] || ""}`.toUpperCase() || "U"
+  }
+
+  // Get role display name
+  const getRoleDisplayName = () => {
+    if (!user) return "Loading..."
+    const roleMap: Record<string, string> = {
+      super_admin: "Super Admin",
+      admin: "Administrator",
+      teacher: "Teacher",
+      accountant: "Accountant",
+      parent: "Parent",
+    }
+    return roleMap[user.role] || user.role
+  }
+
+  const handleLogout = () => {
+    logout()
+  }
 
   return (
     <>
@@ -293,26 +232,30 @@ export function DashboardSidebar() {
               <button className="flex w-full items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-sidebar-accent">
                 <Avatar className="h-8 w-8 shrink-0">
                   <AvatarFallback className="bg-sidebar-primary text-sidebar-primary-foreground text-xs">
-                    IF
+                    {getUserInitials()}
                   </AvatarFallback>
                 </Avatar>
                 {!collapsed && (
                   <div className="flex-1 text-left">
-                    <p className="text-xs font-medium leading-tight">Ibrahim Farukaktas</p>
-                    <p className="text-[10px] text-sidebar-foreground/60">Super Admin</p>
+                    <p className="text-xs font-medium leading-tight">
+                      {user ? `${user.firstName} ${user.lastName}` : "Loading..."}
+                    </p>
+                    <p className="text-[10px] text-sidebar-foreground/60">
+                      {getRoleDisplayName()}
+                    </p>
                   </div>
                 )}
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent side="top" align="start" className="w-56">
-              <DropdownMenuItem>
-                <Users className="mr-2 h-4 w-4" /> Profile
+              <DropdownMenuItem onClick={() => router.push("/dashboard/settings")}>
+                <User className="mr-2 h-4 w-4" /> Profile
               </DropdownMenuItem>
-              <DropdownMenuItem>
-                <Settings className="mr-2 h-4 w-4" /> Settings
+              <DropdownMenuItem onClick={() => router.push("/dashboard/settings")}>
+                <SettingsIcon className="mr-2 h-4 w-4" /> Settings
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem className="text-destructive">
+              <DropdownMenuItem className="text-destructive" onClick={handleLogout}>
                 <LogOut className="mr-2 h-4 w-4" /> Log out
               </DropdownMenuItem>
             </DropdownMenuContent>

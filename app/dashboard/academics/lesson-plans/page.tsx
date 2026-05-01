@@ -1,6 +1,8 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
+import { useUser } from "@/contexts/user-context"
 import { api, getResults } from "@/lib/api-client"
 import {
   Search,
@@ -16,6 +18,7 @@ import {
   Clock,
   FileText,
   GraduationCap,
+  Trash2,
 } from "lucide-react"
 import { DashboardHeader } from "@/components/dashboard-header"
 import { Button } from "@/components/ui/button"
@@ -36,6 +39,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
@@ -76,7 +80,7 @@ function LessonPlanDetailDialog({ plan }: { plan: any }) {
           <div className="flex flex-col gap-1 rounded-lg bg-muted/50 p-3">
             <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Date</span>
             <span className="text-sm font-semibold text-card-foreground">
-              {new Date(plan.date).toLocaleDateString("en-NG", { year: "numeric", month: "short", day: "numeric" })}
+              {new Date(plan.date).toLocaleDateString("en-TZ", { year: "numeric", month: "short", day: "numeric" })}
             </span>
           </div>
           <div className="flex flex-col gap-1 rounded-lg bg-muted/50 p-3">
@@ -113,23 +117,97 @@ function LessonPlanDetailDialog({ plan }: { plan: any }) {
   )
 }
 
+const EMPTY_PLAN = { topic: "", subject: "", studentClass: "", week: "", date: "", teacher: "", status: "upcoming", objectives: "", resources: "" }
+
 export default function LessonPlansPage() {
+  const { user, loading: authLoading } = useUser()
+  const router = useRouter()
   const [searchQuery, setSearchQuery] = useState("")
   const [subjectFilter, setSubjectFilter] = useState("all")
   const [statusFilter, setStatusFilter] = useState("all")
-  const [addDialogOpen, setAddDialogOpen] = useState(false)
   const [viewingPlan, setViewingPlan] = useState<any>(null)
   const [lessonPlansData, setLessonPlansData] = useState<any[]>([])
   const [subjectsData, setSubjectsData] = useState<any[]>([])
   const [classes, setClasses] = useState<any[]>([])
   const [teachers, setTeachers] = useState<any[]>([])
 
+  const [addOpen, setAddOpen] = useState(false)
+  const [addForm, setAddForm] = useState({ ...EMPTY_PLAN })
+  const [addLoading, setAddLoading] = useState(false)
+  const [addError, setAddError] = useState("")
+
+  const [editTarget, setEditTarget] = useState<any>(null)
+  const [editForm, setEditForm] = useState({ ...EMPTY_PLAN })
+  const [editLoading, setEditLoading] = useState(false)
+  const [editError, setEditError] = useState("")
+
+  const [deleteTarget, setDeleteTarget] = useState<any>(null)
+  const [deleteLoading, setDeleteLoading] = useState(false)
+
+  const fetchPlans = () => api.get("/api/lesson-plans/").then(r => setLessonPlansData(getResults(r.data))).catch(() => {})
+
   useEffect(() => {
-    api.get("/api/lesson-plans/").then(r => setLessonPlansData(getResults(r.data))).catch(() => {})
+    if (authLoading || !user) return
+    if (!["super_admin", "admin", "teacher"].includes(user.role)) return
+    fetchPlans()
     api.get("/api/subjects/").then(r => setSubjectsData(getResults(r.data))).catch(() => {})
     api.get("/api/classes/").then(r => setClasses(getResults(r.data))).catch(() => {})
     api.get("/api/teachers/").then(r => setTeachers(getResults(r.data))).catch(() => {})
-  }, [])
+  }, [user, authLoading])
+
+  const buildPayload = (form: typeof EMPTY_PLAN) => ({
+    topic: form.topic,
+    subject: parseInt(form.subject),
+    studentClass: parseInt(form.studentClass),
+    week: form.week,
+    date: form.date,
+    teacher: form.teacher ? parseInt(form.teacher) : null,
+    status: form.status,
+    objectives: form.objectives,
+    resources: form.resources,
+  })
+
+  const handleAdd = () => {
+    if (!user || !["super_admin", "admin"].includes(user.role)) return
+    setAddLoading(true); setAddError("")
+    api.post("/api/lesson-plans/", buildPayload(addForm))
+      .then(() => { fetchPlans(); setAddOpen(false); setAddForm({ ...EMPTY_PLAN }) })
+      .catch((e: any) => setAddError(e?.response?.data?.detail || "Failed to create plan"))
+      .finally(() => setAddLoading(false))
+  }
+
+  const openEdit = (plan: any) => {
+    setEditForm({
+      topic: plan.topic || "",
+      subject: String(plan.subject || plan.subjectId || ""),
+      studentClass: String(plan.studentClass || plan.studentClassId || ""),
+      week: plan.week || "",
+      date: plan.date || "",
+      teacher: String(plan.teacher || plan.teacherId || ""),
+      status: plan.status || "upcoming",
+      objectives: plan.objectives || "",
+      resources: plan.resources || "",
+    })
+    setEditTarget(plan)
+  }
+
+  const handleEdit = () => {
+    if (!user || !["super_admin", "admin"].includes(user.role)) return
+    setEditLoading(true); setEditError("")
+    api.patch(`/api/lesson-plans/${editTarget.id}/`, buildPayload(editForm))
+      .then(() => { fetchPlans(); setEditTarget(null) })
+      .catch((e: any) => setEditError(e?.response?.data?.detail || "Failed to update plan"))
+      .finally(() => setEditLoading(false))
+  }
+
+  const handleDelete = () => {
+    if (!user || !["super_admin", "admin"].includes(user.role)) return
+    setDeleteLoading(true)
+    api.delete(`/api/lesson-plans/${deleteTarget.id}/`)
+      .then(() => { fetchPlans(); setDeleteTarget(null) })
+      .catch(() => {})
+      .finally(() => setDeleteLoading(false))
+  }
 
   const filteredPlans = lessonPlansData.filter((plan) => {
     const matchesSearch = plan.topic.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -143,6 +221,9 @@ export default function LessonPlansPage() {
   const completedCount = lessonPlansData.filter(p => p.status === "completed").length
   const upcomingCount = lessonPlansData.filter(p => p.status === "upcoming").length
   const uniqueSubjects = [...new Set(lessonPlansData.map((p: any) => p.subjectName || p.subject).filter(Boolean))]
+
+  if (authLoading || !user) return null
+  if (!["super_admin", "admin", "teacher"].includes(user.role)) { router.replace("/dashboard"); return null }
 
   return (
     <>
@@ -212,7 +293,7 @@ export default function LessonPlansPage() {
                 <Button variant="outline" size="sm">
                   <Download className="mr-2 h-4 w-4" /> Export
                 </Button>
-                <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
+                <Dialog open={addOpen} onOpenChange={(o) => { setAddOpen(o); if (!o) { setAddForm({ ...EMPTY_PLAN }); setAddError("") } }}>
                   <DialogTrigger asChild>
                     <Button size="sm">
                       <Plus className="mr-2 h-4 w-4" /> Add Plan
@@ -227,22 +308,22 @@ export default function LessonPlansPage() {
                       <div className="grid grid-cols-2 gap-4">
                         <div className="flex flex-col gap-2">
                           <Label>Subject</Label>
-                          <Select>
+                          <Select value={addForm.subject} onValueChange={v => setAddForm({ ...addForm, subject: v })}>
                             <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
                             <SelectContent>
                               {subjectsData.filter((s: any) => s.status === "active").map((sub: any) => (
-                                <SelectItem key={sub.id} value={sub.name}>{sub.name}</SelectItem>
+                                <SelectItem key={sub.id} value={String(sub.id)}>{sub.name}</SelectItem>
                               ))}
                             </SelectContent>
                           </Select>
                         </div>
                         <div className="flex flex-col gap-2">
                           <Label>Class</Label>
-                          <Select>
+                          <Select value={addForm.studentClass} onValueChange={v => setAddForm({ ...addForm, studentClass: v })}>
                             <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
                             <SelectContent>
                               {classes.map((cls: any) => (
-                                <SelectItem key={cls.id} value={cls.name}>{cls.name}</SelectItem>
+                                <SelectItem key={cls.id} value={String(cls.id)}>{cls.name}</SelectItem>
                               ))}
                             </SelectContent>
                           </Select>
@@ -250,41 +331,55 @@ export default function LessonPlansPage() {
                       </div>
                       <div className="flex flex-col gap-2">
                         <Label>Topic</Label>
-                        <Input placeholder="Lesson topic" />
+                        <Input placeholder="Lesson topic" value={addForm.topic} onChange={e => setAddForm({ ...addForm, topic: e.target.value })} />
                       </div>
                       <div className="grid grid-cols-2 gap-4">
                         <div className="flex flex-col gap-2">
                           <Label>Week</Label>
-                          <Input placeholder="e.g. Week 9" />
+                          <Input placeholder="e.g. Week 9" value={addForm.week} onChange={e => setAddForm({ ...addForm, week: e.target.value })} />
                         </div>
                         <div className="flex flex-col gap-2">
                           <Label>Date</Label>
-                          <Input type="date" />
+                          <Input type="date" value={addForm.date} onChange={e => setAddForm({ ...addForm, date: e.target.value })} />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="flex flex-col gap-2">
+                          <Label>Teacher</Label>
+                          <Select value={addForm.teacher} onValueChange={v => setAddForm({ ...addForm, teacher: v })}>
+                            <SelectTrigger><SelectValue placeholder="Select teacher" /></SelectTrigger>
+                            <SelectContent>
+                              {teachers.filter((t: any) => t.status === "active").map((t: any) => (
+                                <SelectItem key={t.id} value={String(t.id)}>{t.name}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="flex flex-col gap-2">
+                          <Label>Status</Label>
+                          <Select value={addForm.status} onValueChange={v => setAddForm({ ...addForm, status: v })}>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="upcoming">Upcoming</SelectItem>
+                              <SelectItem value="completed">Completed</SelectItem>
+                              <SelectItem value="draft">Draft</SelectItem>
+                            </SelectContent>
+                          </Select>
                         </div>
                       </div>
                       <div className="flex flex-col gap-2">
-                        <Label>Teacher</Label>
-                        <Select>
-                          <SelectTrigger><SelectValue placeholder="Select teacher" /></SelectTrigger>
-                          <SelectContent>
-                            {teachers.filter((t: any) => t.status === "active").map((t: any) => (
-                              <SelectItem key={t.id} value={t.name}>{t.name}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="flex flex-col gap-2">
                         <Label>Learning Objectives</Label>
-                        <Textarea placeholder="What students should be able to do after this lesson..." rows={3} />
+                        <Textarea placeholder="What students should be able to do after this lesson..." rows={3} value={addForm.objectives} onChange={e => setAddForm({ ...addForm, objectives: e.target.value })} />
                       </div>
                       <div className="flex flex-col gap-2">
                         <Label>Resources & Materials</Label>
-                        <Input placeholder="e.g. Textbook Ch.5, Worksheets, Calculator" />
+                        <Input placeholder="e.g. Textbook Ch.5, Worksheets, Calculator" value={addForm.resources} onChange={e => setAddForm({ ...addForm, resources: e.target.value })} />
                       </div>
+                      {addError && <p className="text-sm text-destructive">{addError}</p>}
                     </div>
                     <DialogFooter>
-                      <Button variant="outline" onClick={() => setAddDialogOpen(false)}>Cancel</Button>
-                      <Button onClick={() => setAddDialogOpen(false)}>Create Plan</Button>
+                      <Button variant="outline" onClick={() => setAddOpen(false)}>Cancel</Button>
+                      <Button onClick={handleAdd} disabled={addLoading}>{addLoading ? "Saving..." : "Create Plan"}</Button>
                     </DialogFooter>
                   </DialogContent>
                 </Dialog>
@@ -379,8 +474,12 @@ export default function LessonPlansPage() {
                             <DropdownMenuItem onClick={() => setViewingPlan(plan)}>
                               <Eye className="mr-2 h-4 w-4" /> View Details
                             </DropdownMenuItem>
-                            <DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => openEdit(plan)}>
                               <Edit className="mr-2 h-4 w-4" /> Edit Plan
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem className="text-destructive" onClick={() => setDeleteTarget(plan)}>
+                              <Trash2 className="mr-2 h-4 w-4" /> Delete Plan
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
@@ -403,6 +502,109 @@ export default function LessonPlansPage() {
       {/* View Detail Dialog */}
       <Dialog open={!!viewingPlan} onOpenChange={(open) => !open && setViewingPlan(null)}>
         {viewingPlan && <LessonPlanDetailDialog plan={viewingPlan} />}
+      </Dialog>
+
+      {/* Edit Dialog */}
+      <Dialog open={!!editTarget} onOpenChange={(o) => { if (!o) { setEditTarget(null); setEditError("") } }}>
+        <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle style={{ fontFamily: "var(--font-heading)" }}>Edit Lesson Plan</DialogTitle>
+            <DialogDescription>Update lesson plan details</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-4 py-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="flex flex-col gap-2">
+                <Label>Subject</Label>
+                <Select value={editForm.subject} onValueChange={v => setEditForm({ ...editForm, subject: v })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {subjectsData.filter((s: any) => s.status === "active").map((sub: any) => (
+                      <SelectItem key={sub.id} value={String(sub.id)}>{sub.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label>Class</Label>
+                <Select value={editForm.studentClass} onValueChange={v => setEditForm({ ...editForm, studentClass: v })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {classes.map((cls: any) => (
+                      <SelectItem key={cls.id} value={String(cls.id)}>{cls.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label>Topic</Label>
+              <Input value={editForm.topic} onChange={e => setEditForm({ ...editForm, topic: e.target.value })} />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="flex flex-col gap-2">
+                <Label>Week</Label>
+                <Input value={editForm.week} onChange={e => setEditForm({ ...editForm, week: e.target.value })} />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label>Date</Label>
+                <Input type="date" value={editForm.date} onChange={e => setEditForm({ ...editForm, date: e.target.value })} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="flex flex-col gap-2">
+                <Label>Teacher</Label>
+                <Select value={editForm.teacher} onValueChange={v => setEditForm({ ...editForm, teacher: v })}>
+                  <SelectTrigger><SelectValue placeholder="None" /></SelectTrigger>
+                  <SelectContent>
+                    {teachers.filter((t: any) => t.status === "active").map((t: any) => (
+                      <SelectItem key={t.id} value={String(t.id)}>{t.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label>Status</Label>
+                <Select value={editForm.status} onValueChange={v => setEditForm({ ...editForm, status: v })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="upcoming">Upcoming</SelectItem>
+                    <SelectItem value="completed">Completed</SelectItem>
+                    <SelectItem value="draft">Draft</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label>Learning Objectives</Label>
+              <Textarea rows={3} value={editForm.objectives} onChange={e => setEditForm({ ...editForm, objectives: e.target.value })} />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label>Resources & Materials</Label>
+              <Input value={editForm.resources} onChange={e => setEditForm({ ...editForm, resources: e.target.value })} />
+            </div>
+            {editError && <p className="text-sm text-destructive">{editError}</p>}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditTarget(null)}>Cancel</Button>
+            <Button onClick={handleEdit} disabled={editLoading}>{editLoading ? "Saving..." : "Save Changes"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirm Dialog */}
+      <Dialog open={!!deleteTarget} onOpenChange={(o) => { if (!o) setDeleteTarget(null) }}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Delete Lesson Plan</DialogTitle>
+            <DialogDescription>
+              Delete <strong>{deleteTarget?.topic}</strong>? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteTarget(null)}>Cancel</Button>
+            <Button variant="destructive" onClick={handleDelete} disabled={deleteLoading}>{deleteLoading ? "Deleting..." : "Delete"}</Button>
+          </DialogFooter>
+        </DialogContent>
       </Dialog>
     </>
   )

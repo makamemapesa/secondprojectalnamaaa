@@ -1,6 +1,8 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
+import { useUser } from "@/contexts/user-context"
 import { api, getResults } from "@/lib/api-client"
 import {
   Search,
@@ -85,7 +87,7 @@ function SubjectDetailDialog({ subject }: { subject: any }) {
           </div>
           <div className="flex flex-col gap-1 rounded-lg bg-muted/50 p-3">
             <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Credit Units</span>
-            <span className="text-sm font-semibold text-card-foreground">{subject.creditUnits}</span>
+            <span className="text-sm font-semibold text-card-foreground">{subject.credit_units ?? subject.creditUnits}</span>
           </div>
           <div className="flex flex-col gap-1 rounded-lg bg-muted/50 p-3">
             <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Status</span>
@@ -95,7 +97,7 @@ function SubjectDetailDialog({ subject }: { subject: any }) {
           </div>
           <div className="flex flex-col gap-1 rounded-lg bg-muted/50 p-3">
             <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Classes</span>
-            <span className="text-sm font-semibold text-card-foreground">{(subject.classesOffered || []).length} levels</span>
+            <span className="text-sm font-semibold text-card-foreground">{(subject.classes_offered || subject.classesOffered || []).length} levels</span>
           </div>
         </div>
 
@@ -110,9 +112,9 @@ function SubjectDetailDialog({ subject }: { subject: any }) {
 
         <div className="flex flex-col gap-2">
           <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-            Teachers Assigned ({(subject.teacherNames || subject.teachers || []).length})
+            Teachers Assigned ({(subject.teacher_names || subject.teacherNames || subject.teachers || []).length})
           </span>
-          {(subject.teacherNames || subject.teachers || []).map((teacher: string) => (
+          {(subject.teacher_names || subject.teacherNames || subject.teachers || []).map((teacher: string) => (
             <div key={teacher} className="flex items-center gap-3 rounded-lg border border-border p-3">
               <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-xs font-medium text-primary">
                 {teacher.split(" ").map((n) => n[0]).join("")}
@@ -127,7 +129,7 @@ function SubjectDetailDialog({ subject }: { subject: any }) {
         <div className="flex flex-col gap-2">
           <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Classes Offered</span>
           <div className="flex flex-wrap gap-2">
-            {(subject.classesOffered || []).map((cls: string) => (
+            {(subject.classes_offered || subject.classesOffered || []).map((cls: string) => (
               <Badge key={cls} variant="secondary" className="text-xs">{cls}</Badge>
             ))}
           </div>
@@ -137,19 +139,128 @@ function SubjectDetailDialog({ subject }: { subject: any }) {
   )
 }
 
+const EMPTY_SUBJ = { name: "", code: "", department: "", type: "core", creditUnits: "2", description: "", classesOffered: [] as string[], status: "active" }
+
+function SubjectFormFields({ form, setForm, error, levels, departmentList, toggleLevel }: {
+  form: any
+  setForm: any
+  error: string
+  levels: string[]
+  departmentList: string[]
+  toggleLevel: (form: any, setForm: any, level: string) => void
+}) {
+  return (
+    <div className="flex flex-col gap-4 py-4">
+      <div className="grid grid-cols-2 gap-4">
+        <div className="flex flex-col gap-2">
+          <Label>Subject Name *</Label>
+          <Input placeholder="e.g. Mathematics" value={form.name} onChange={e => setForm((f: any) => ({ ...f, name: e.target.value }))} />
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label>Subject Code *</Label>
+          <Input placeholder="e.g. MTH" value={form.code} onChange={e => setForm((f: any) => ({ ...f, code: e.target.value }))} />
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-4">
+        <div className="flex flex-col gap-2">
+          <Label>Department *</Label>
+          <Input placeholder="e.g. Sciences" value={form.department} onChange={e => setForm((f: any) => ({ ...f, department: e.target.value }))} list="dept-list" />
+          <datalist id="dept-list">
+            {departmentList.map(d => <option key={d} value={d} />)}
+          </datalist>
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label>Type</Label>
+          <Select value={form.type} onValueChange={v => setForm((f: any) => ({ ...f, type: v }))}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="core">Core</SelectItem>
+              <SelectItem value="elective">Elective</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-4">
+        <div className="flex flex-col gap-2">
+          <Label>Credit Units</Label>
+          <Input type="number" min={1} max={6} value={form.creditUnits} onChange={e => setForm((f: any) => ({ ...f, creditUnits: e.target.value }))} />
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label>Status</Label>
+          <Select value={form.status} onValueChange={v => setForm((f: any) => ({ ...f, status: v }))}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="active">Active</SelectItem>
+              <SelectItem value="inactive">Inactive</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label>Description</Label>
+        <Textarea placeholder="Brief description..." rows={2} value={form.description} onChange={e => setForm((f: any) => ({ ...f, description: e.target.value }))} />
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label>Classes Offered</Label>
+        {levels.length === 0 ? (
+          <p className="text-xs text-muted-foreground">No classes found. Add classes first in Academics → Classes.</p>
+        ) : (
+          <div className="grid grid-cols-3 gap-2">
+            {levels.map((level) => (
+              <label key={level} className="flex items-center gap-2 text-sm cursor-pointer">
+                <Checkbox checked={form.classesOffered.includes(level)} onCheckedChange={() => toggleLevel(form, setForm, level)} />
+                {level}
+              </label>
+            ))}
+          </div>
+        )}
+      </div>
+      {error && <p className="text-xs text-destructive">{error}</p>}
+    </div>
+  )
+}
+
 export default function SubjectsPage() {
+  const { user, loading: authLoading } = useUser()
+  const router = useRouter()
   const [searchQuery, setSearchQuery] = useState("")
   const [deptFilter, setDeptFilter] = useState("all")
   const [typeFilter, setTypeFilter] = useState("all")
-  const [addDialogOpen, setAddDialogOpen] = useState(false)
-  const [viewingSubject, setViewingSubject] = useState<any>(null)
   const [subjectsList, setSubjectsList] = useState<any[]>([])
-  const [teachers, setTeachers] = useState<any[]>([])
+  const [classesList, setClassesList] = useState<any[]>([])
+  const [viewingSubject, setViewingSubject] = useState<any>(null)
+
+  // Add
+  const [addOpen, setAddOpen] = useState(false)
+  const [addForm, setAddForm] = useState({ ...EMPTY_SUBJ, classesOffered: [] as string[] })
+  const [addLoading, setAddLoading] = useState(false)
+  const [addError, setAddError] = useState("")
+
+  // Edit
+  const [editTarget, setEditTarget] = useState<any>(null)
+  const [editForm, setEditForm] = useState({ ...EMPTY_SUBJ, classesOffered: [] as string[] })
+  const [editLoading, setEditLoading] = useState(false)
+  const [editError, setEditError] = useState("")
+
+  // Delete
+  const [deleteTarget, setDeleteTarget] = useState<any>(null)
+  const [deleteLoading, setDeleteLoading] = useState(false)
+
+  const fetchSubjects = () => {
+    api.get("/api/subjects/").then(r => setSubjectsList(getResults(r.data))).catch(() => {})
+  }
 
   useEffect(() => {
-    api.get("/api/subjects/").then(r => setSubjectsList(getResults(r.data))).catch(() => {})
-    api.get("/api/teachers/").then(r => setTeachers(getResults(r.data))).catch(() => {})
-  }, [])
+    if (authLoading || !user) return
+    if (!["super_admin", "admin", "teacher"].includes(user.role)) return
+    fetchSubjects()
+    api.get("/api/classes/").then(r => setClassesList(getResults(r.data))).catch(() => {})
+  }, [user, authLoading])
+
+  // Unique levels from actual classes in DB, preserving natural order
+  const levelOptions = Array.from(
+    new Map(classesList.map((c: any) => [c.level, c.level])).values()
+  ) as string[]
 
   const departmentList = Array.from(new Set(subjectsList.map((s: any) => s.department).filter(Boolean))) as string[]
 
@@ -165,6 +276,88 @@ export default function SubjectsPage() {
   const coreCount = subjectsList.filter((s) => s.type === "core").length
   const electiveCount = subjectsList.filter((s) => s.type === "elective").length
   const activeCount = subjectsList.filter((s) => s.status === "active").length
+
+  const toggleLevel = (form: any, setForm: any, level: string) => {
+    setForm((f: any) => ({
+      ...f,
+      classesOffered: f.classesOffered.includes(level)
+        ? f.classesOffered.filter((l: string) => l !== level)
+        : [...f.classesOffered, level],
+    }))
+  }
+
+  const buildSubjPayload = (form: typeof EMPTY_SUBJ) => ({
+    name: form.name,
+    code: form.code,
+    department: form.department,
+    type: form.type,
+    creditUnits: Number(form.creditUnits) || 2,
+    description: form.description,
+    classesOffered: form.classesOffered,
+    status: form.status,
+  })
+
+  const handleCreate = async () => {
+    if (!user || !["super_admin", "admin"].includes(user.role)) return
+    setAddError("")
+    if (!addForm.name || !addForm.code || !addForm.department) { setAddError("Name, code, and department are required."); return }
+    setAddLoading(true)
+    try {
+      await api.post("/api/subjects/", buildSubjPayload(addForm))
+      setAddOpen(false)
+      setAddForm({ ...EMPTY_SUBJ, classesOffered: [] })
+      fetchSubjects()
+    } catch (e: any) {
+      const d = e?.response?.data
+      setAddError(d && typeof d === "object" ? Object.values(d).flat().join(" ") : "Failed to create subject.")
+    } finally { setAddLoading(false) }
+  }
+
+  const openEdit = (subj: any) => {
+    setEditForm({
+      name: subj.name || "",
+      code: subj.code || "",
+      department: subj.department || "",
+      type: subj.type || "core",
+      creditUnits: String(subj.creditUnits ?? subj.credit_units ?? 2),
+      description: subj.description || "",
+      classesOffered: subj.classesOffered || subj.classes_offered || [],
+      status: subj.status || "active",
+    })
+    setEditError("")
+    setEditTarget(subj)
+  }
+
+  const handleEdit = async () => {
+    if (!user || !["super_admin", "admin"].includes(user.role)) return
+    if (!editTarget) return
+    setEditError("")
+    if (!editForm.name || !editForm.code || !editForm.department) { setEditError("Name, code, and department are required."); return }
+    setEditLoading(true)
+    try {
+      await api.patch(`/api/subjects/${editTarget.id}/`, buildSubjPayload(editForm))
+      setEditTarget(null)
+      fetchSubjects()
+    } catch (e: any) {
+      const d = e?.response?.data
+      setEditError(d && typeof d === "object" ? Object.values(d).flat().join(" ") : "Failed to update subject.")
+    } finally { setEditLoading(false) }
+  }
+
+  const handleDelete = async () => {
+    if (!user || !["super_admin", "admin"].includes(user.role)) return
+    if (!deleteTarget) return
+    setDeleteLoading(true)
+    try {
+      await api.delete(`/api/subjects/${deleteTarget.id}/`)
+      setDeleteTarget(null)
+      fetchSubjects()
+    } catch { setDeleteTarget(null) }
+    finally { setDeleteLoading(false) }
+  }
+
+  if (authLoading || !user) return null
+  if (!["super_admin", "admin", "teacher"].includes(user.role)) { router.replace("/dashboard"); return null }
 
   return (
     <>
@@ -276,85 +469,21 @@ export default function SubjectsPage() {
                 <Button variant="outline" size="sm">
                   <Download className="mr-2 h-4 w-4" /> Export
                 </Button>
-                <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
+                <Dialog open={addOpen} onOpenChange={(o) => { setAddOpen(o); if (!o) { setAddForm({ ...EMPTY_SUBJ, classesOffered: [] }); setAddError("") } }}>
                   <DialogTrigger asChild>
-                    <Button size="sm">
+                    <Button size="sm" onClick={() => setAddOpen(true)}>
                       <Plus className="mr-2 h-4 w-4" /> Add Subject
                     </Button>
                   </DialogTrigger>
-                  <DialogContent className="sm:max-w-md">
+                  <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
                       <DialogTitle style={{ fontFamily: "var(--font-heading)" }}>Add New Subject</DialogTitle>
-                      <DialogDescription>Create a new academic subject and assign it to classes</DialogDescription>
+                      <DialogDescription>Create a new academic subject</DialogDescription>
                     </DialogHeader>
-                    <div className="flex flex-col gap-4 py-4">
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="flex flex-col gap-2">
-                          <Label>Subject Name</Label>
-                          <Input placeholder="e.g. Mathematics" />
-                        </div>
-                        <div className="flex flex-col gap-2">
-                          <Label>Subject Code</Label>
-                          <Input placeholder="e.g. MTH" />
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="flex flex-col gap-2">
-                          <Label>Department</Label>
-                          <Select>
-                            <SelectTrigger><SelectValue placeholder="Select department" /></SelectTrigger>
-                            <SelectContent>
-                              {departmentList.map((dept) => (
-                                <SelectItem key={dept} value={dept}>{dept}</SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div className="flex flex-col gap-2">
-                          <Label>Type</Label>
-                          <Select>
-                            <SelectTrigger><SelectValue placeholder="Select type" /></SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="core">Core</SelectItem>
-                              <SelectItem value="elective">Elective</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
-                      </div>
-                      <div className="flex flex-col gap-2">
-                        <Label>Credit Units</Label>
-                        <Input type="number" placeholder="Number of credit units" min={1} max={6} />
-                      </div>
-                      <div className="flex flex-col gap-2">
-                        <Label>Description</Label>
-                        <Textarea placeholder="Brief description of the subject..." rows={3} />
-                      </div>
-                      <div className="flex flex-col gap-2">
-                        <Label>Assign Teacher</Label>
-                        <Select>
-                          <SelectTrigger><SelectValue placeholder="Select teacher" /></SelectTrigger>
-                          <SelectContent>
-                            {teachers.filter((t: any) => t.status === "active").map((teacher: any) => (
-                              <SelectItem key={teacher.id} value={String(teacher.id)}>{teacher.name}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="flex flex-col gap-2">
-                        <Label>Classes Offered</Label>
-                        <div className="grid grid-cols-3 gap-2">
-                          {["JSS 1", "JSS 2", "JSS 3", "SS 1", "SS 2", "SS 3"].map((cls) => (
-                            <label key={cls} className="flex items-center gap-2 text-sm">
-                              <Checkbox />
-                              {cls}
-                            </label>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
+                    <SubjectFormFields form={addForm} setForm={setAddForm} error={addError} levels={levelOptions} departmentList={departmentList} toggleLevel={toggleLevel} />
                     <DialogFooter>
-                      <Button variant="outline" onClick={() => setAddDialogOpen(false)}>Cancel</Button>
-                      <Button onClick={() => setAddDialogOpen(false)}>Create Subject</Button>
+                      <Button variant="outline" onClick={() => setAddOpen(false)}>Cancel</Button>
+                      <Button onClick={handleCreate} disabled={addLoading}>{addLoading ? "Creating..." : "Create Subject"}</Button>
                     </DialogFooter>
                   </DialogContent>
                 </Dialog>
@@ -435,13 +564,13 @@ export default function SubjectsPage() {
                         </Badge>
                       </TableCell>
                       <TableCell className="hidden lg:table-cell">
-                        <span className="text-sm font-medium text-card-foreground">{subject.creditUnits}</span>
+                        <span className="text-sm font-medium text-card-foreground">{subject.credit_units ?? subject.creditUnits}</span>
                       </TableCell>
                       <TableCell className="hidden md:table-cell">
-                        <span className="text-sm text-muted-foreground">{subject.teachers.join(", ")}</span>
+                        <span className="text-sm text-muted-foreground">{(subject.teacher_names || subject.teachers || []).join(", ")}</span>
                       </TableCell>
                       <TableCell className="hidden lg:table-cell">
-                        <span className="text-sm text-muted-foreground">{subject.classesOffered.length} levels</span>
+                        <span className="text-sm text-muted-foreground">{(subject.classes_offered || subject.classesOffered || []).length} levels</span>
                       </TableCell>
                       <TableCell>
                         <Badge variant="secondary" className={`text-[11px] ${subject.status === "active" ? "bg-accent/10 text-accent" : "bg-destructive/10 text-destructive"}`}>
@@ -460,11 +589,11 @@ export default function SubjectsPage() {
                             <DropdownMenuItem onClick={() => setViewingSubject(subject)}>
                               <Eye className="mr-2 h-4 w-4" /> View Details
                             </DropdownMenuItem>
-                            <DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => openEdit(subject)}>
                               <Edit className="mr-2 h-4 w-4" /> Edit Subject
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
-                            <DropdownMenuItem className="text-destructive">
+                            <DropdownMenuItem className="text-destructive" onClick={() => setDeleteTarget(subject)}>
                               <Trash2 className="mr-2 h-4 w-4" /> Delete Subject
                             </DropdownMenuItem>
                           </DropdownMenuContent>
@@ -488,6 +617,39 @@ export default function SubjectsPage() {
       {/* View Detail Dialog */}
       <Dialog open={!!viewingSubject} onOpenChange={(open) => !open && setViewingSubject(null)}>
         {viewingSubject && <SubjectDetailDialog subject={viewingSubject} />}
+      </Dialog>
+
+      {/* Edit Dialog */}
+      <Dialog open={!!editTarget} onOpenChange={(o) => { if (!o) { setEditTarget(null); setEditError("") } }}>
+        <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle style={{ fontFamily: "var(--font-heading)" }}>Edit Subject</DialogTitle>
+            <DialogDescription>Update details for <strong>{editTarget?.name}</strong></DialogDescription>
+          </DialogHeader>
+          <SubjectFormFields form={editForm} setForm={setEditForm} error={editError} levels={levelOptions} departmentList={departmentList} toggleLevel={toggleLevel} />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditTarget(null)}>Cancel</Button>
+            <Button onClick={handleEdit} disabled={editLoading}>{editLoading ? "Saving..." : "Save Changes"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirm Dialog */}
+      <Dialog open={!!deleteTarget} onOpenChange={(o) => { if (!o) setDeleteTarget(null) }}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle style={{ fontFamily: "var(--font-heading)" }}>Delete Subject</DialogTitle>
+            <DialogDescription>
+              Permanently delete <strong>{deleteTarget?.name}</strong>? This cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="mt-4">
+            <Button variant="outline" onClick={() => setDeleteTarget(null)}>Cancel</Button>
+            <Button variant="destructive" onClick={handleDelete} disabled={deleteLoading}>
+              {deleteLoading ? "Deleting..." : "Delete Subject"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
       </Dialog>
     </>
   )

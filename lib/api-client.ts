@@ -1,5 +1,5 @@
 import axios from "axios"
-import { getTokens, setTokens, clearTokens } from "./auth"
+import { getAccessToken, setAccessToken, clearAccessToken } from "./auth"
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 
@@ -21,13 +21,15 @@ function convertKeys(obj: unknown, fn: (s: string) => string): unknown {
 }
 
 // ─── Axios instance ────────────────────────────────────────────────────────────
-export const api = axios.create({ baseURL: BASE_URL })
+// withCredentials=true ensures the httpOnly refresh cookie is sent on every
+// request (needed for the /api/auth/token/refresh/ call).
+export const api = axios.create({ baseURL: BASE_URL, withCredentials: true })
 
-// Attach JWT + convert request body to snake_case
+// Attach in-memory access token + convert request body to snake_case
 api.interceptors.request.use((config) => {
-  const tokens = getTokens()
-  if (tokens?.access) {
-    config.headers.Authorization = `Bearer ${tokens.access}`
+  const token = getAccessToken()
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`
   }
   if (config.data && typeof config.data === "object" && !(config.data instanceof FormData)) {
     config.data = convertKeys(config.data, toSnake)
@@ -35,7 +37,7 @@ api.interceptors.request.use((config) => {
   return config
 })
 
-// Convert response to camelCase + handle 401
+// Convert response to camelCase + handle 401 with silent cookie-based refresh
 api.interceptors.response.use(
   (response) => {
     if (response.data) {
@@ -47,22 +49,21 @@ api.interceptors.response.use(
     const original = error.config
     if (error.response?.status === 401 && !original._retry) {
       original._retry = true
-      const tokens = getTokens()
-      if (tokens?.refresh) {
-        try {
-          const res = await axios.post(`${BASE_URL}/api/auth/token/refresh/`, {
-            refresh: tokens.refresh,
-          })
-          setTokens(res.data.access, tokens.refresh)
-          original.headers.Authorization = `Bearer ${res.data.access}`
-          return api(original)
-        } catch {
-          clearTokens()
-          window.location.href = "/login"
-        }
-      } else {
-        clearTokens()
-        window.location.href = "/login"
+      try {
+        // The refresh token httpOnly cookie is sent automatically (withCredentials).
+        // No need to pass a token in the body — the backend reads it from the cookie.
+        const res = await axios.post(
+          `${BASE_URL}/api/auth/token/refresh/`,
+          {},
+          { withCredentials: true }
+        )
+        const newAccess: string = res.data.access
+        setAccessToken(newAccess)
+        original.headers.Authorization = `Bearer ${newAccess}`
+        return api(original)
+      } catch {
+        clearAccessToken()
+        if (typeof window !== "undefined") window.location.href = "/login"
       }
     }
     return Promise.reject(error)

@@ -1,6 +1,8 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
+import { useUser } from "@/contexts/user-context"
 import { api, getResults } from "@/lib/api-client"
 import {
   Calendar,
@@ -67,28 +69,138 @@ const eventTypeColors: Record<string, string> = {
   event: "bg-accent/10 text-accent",
 }
 
+const EMPTY_SLOT = { day: "", period: "", subject: "", teacher: "", room: "" }
+
 export default function TimetablePage() {
-  const [selectedClass, setSelectedClass] = useState("JSS 1A")
-  const [addSlotOpen, setAddSlotOpen] = useState(false)
+  const { user, loading: authLoading } = useUser()
+  const router = useRouter()
+  const [selectedClass, setSelectedClass] = useState("")
   const [timetableData, setTimetableData] = useState<any[]>([])
   const [calendarEvents, setCalendarEvents] = useState<any[]>([])
   const [classes, setClasses] = useState<any[]>([])
   const [subjectsData, setSubjectsData] = useState<any[]>([])
   const [teachers, setTeachers] = useState<any[]>([])
 
+  const [addSlotOpen, setAddSlotOpen] = useState(false)
+  const [addForm, setAddForm] = useState({ ...EMPTY_SLOT })
+  const [addLoading, setAddLoading] = useState(false)
+  const [addError, setAddError] = useState("")
+
+  const [editTarget, setEditTarget] = useState<any>(null)
+  const [editForm, setEditForm] = useState({ ...EMPTY_SLOT })
+  const [editLoading, setEditLoading] = useState(false)
+  const [editError, setEditError] = useState("")
+
+  const [deleteTarget, setDeleteTarget] = useState<any>(null)
+  const [deleteLoading, setDeleteLoading] = useState(false)
+
+  const fetchTimetable = () => api.get("/api/timetable/").then(r => setTimetableData(getResults(r.data))).catch(() => {})
+
   useEffect(() => {
-    api.get("/api/timetable/").then(r => setTimetableData(getResults(r.data))).catch(() => {})
+    if (authLoading || !user) return
+    if (!["super_admin", "admin", "teacher"].includes(user.role)) return
+    fetchTimetable()
     api.get("/api/academic-calendar/").then(r => setCalendarEvents(getResults(r.data))).catch(() => {})
-    api.get("/api/classes/").then(r => setClasses(getResults(r.data))).catch(() => {})
+    api.get("/api/classes/").then(r => {
+      const cls = getResults(r.data) as any[]
+      setClasses(cls)
+      if (cls.length > 0 && !selectedClass) setSelectedClass(cls[0].name)
+    }).catch(() => {})
     api.get("/api/subjects/").then(r => setSubjectsData(getResults(r.data))).catch(() => {})
     api.get("/api/teachers/").then(r => setTeachers(getResults(r.data))).catch(() => {})
-  }, [])
+  }, [user, authLoading])
 
-  const classTimetable = timetableData.filter((t: any) => t.className === selectedClass || t.class === selectedClass)
+  const selectedClassObj = classes.find((c: any) => c.name === selectedClass)
 
-  const getTimetableSlot = (day: string, period: number) => {
-    return classTimetable.find(t => t.day === day && t.period === period)
+  const buildPayload = (form: typeof EMPTY_SLOT) => ({
+    day: form.day,
+    period: parseInt(form.period),
+    time: PERIODS.find(p => p.period === parseInt(form.period))?.time || "",
+    studentClass: selectedClassObj?.id,
+    subject: parseInt(form.subject),
+    teacher: form.teacher ? parseInt(form.teacher) : null,
+    room: form.room,
+  })
+
+  const handleAdd = () => {
+    if (!user || !["super_admin", "admin"].includes(user.role)) return
+    setAddLoading(true); setAddError("")
+    api.post("/api/timetable/", buildPayload(addForm))
+      .then(() => { fetchTimetable(); setAddSlotOpen(false); setAddForm({ ...EMPTY_SLOT }) })
+      .catch((e: any) => setAddError(
+        e?.response?.data?.detail ||
+        e?.response?.data?.nonFieldErrors?.[0] ||
+        "Failed to add slot"
+      ))
+      .finally(() => setAddLoading(false))
   }
+
+  const openEdit = (slot: any) => {
+    setEditForm({
+      day: slot.day || "",
+      period: String(slot.period || ""),
+      subject: String(slot.subject || slot.subjectId || ""),
+      teacher: String(slot.teacher || slot.teacherId || ""),
+      room: slot.room || "",
+    })
+    setEditTarget(slot)
+  }
+
+  const handleEdit = () => {
+    if (!user || !["super_admin", "admin"].includes(user.role)) return
+    setEditLoading(true); setEditError("")
+    api.patch(`/api/timetable/${editTarget.id}/`, buildPayload(editForm))
+      .then(() => { fetchTimetable(); setEditTarget(null) })
+      .catch((e: any) => setEditError(
+        e?.response?.data?.detail ||
+        e?.response?.data?.nonFieldErrors?.[0] ||
+        "Failed to update slot"
+      ))
+      .finally(() => setEditLoading(false))
+  }
+
+  const handleDelete = () => {
+    if (!user || !["super_admin", "admin"].includes(user.role)) return
+    setDeleteLoading(true)
+    api.delete(`/api/timetable/${deleteTarget.id}/`)
+      .then(() => { fetchTimetable(); setDeleteTarget(null) })
+      .catch(() => {})
+      .finally(() => setDeleteLoading(false))
+  }
+
+  const classTimetable = timetableData.filter((t: any) => {
+    return t.className === selectedClass || t.class === selectedClass ||
+      (selectedClassObj && (t.studentClass === selectedClassObj.id || t.studentClassId === selectedClassObj.id))
+  })
+
+  const getTimetableSlot = (day: string, period: number) =>
+    classTimetable.find(t => t.day === day && t.period === period)
+
+  // ── Teacher availability helpers ──────────────────────────────────────────
+  const addTeacherId = addForm.teacher ? parseInt(addForm.teacher) : null
+  const addTeacherSlots = addTeacherId
+    ? timetableData.filter((t: any) => t.teacher === addTeacherId || t.teacherId === addTeacherId)
+    : []
+  const addTeacherBusyOnDay = addForm.day
+    ? addTeacherSlots.filter((t: any) => t.day === addForm.day).map((t: any) => t.period)
+    : []
+  const addConflict = addTeacherId && addForm.day && addForm.period
+    ? (addTeacherSlots.find((t: any) => t.day === addForm.day && t.period === parseInt(addForm.period)) ?? null)
+    : null
+
+  const editTeacherId = editForm.teacher ? parseInt(editForm.teacher) : null
+  const editTeacherSlots = editTeacherId
+    ? timetableData.filter((t: any) => t.teacher === editTeacherId || t.teacherId === editTeacherId)
+    : []
+  const editTeacherBusyOnDay = editForm.day
+    ? editTeacherSlots.filter((t: any) => t.day === editForm.day && t.id !== editTarget?.id).map((t: any) => t.period)
+    : []
+  const editConflict = editTeacherId && editForm.day && editForm.period && editTarget
+    ? (editTeacherSlots.find((t: any) => t.day === editForm.day && t.period === parseInt(editForm.period) && t.id !== editTarget.id) ?? null)
+    : null
+
+  if (authLoading || !user) return null
+  if (!["super_admin", "admin", "teacher"].includes(user.role)) { router.replace("/dashboard"); return null }
 
   return (
     <>
@@ -134,7 +246,7 @@ export default function TimetablePage() {
                     <Button variant="outline" size="sm">
                       <Download className="mr-2 h-4 w-4" /> Export PDF
                     </Button>
-                    <Dialog open={addSlotOpen} onOpenChange={setAddSlotOpen}>
+                    <Dialog open={addSlotOpen} onOpenChange={(o) => { setAddSlotOpen(o); if (!o) { setAddForm({ ...EMPTY_SLOT }); setAddError("") } }}>
                       <DialogTrigger asChild>
                         <Button size="sm">
                           <Plus className="mr-2 h-4 w-4" /> Add Slot
@@ -149,7 +261,7 @@ export default function TimetablePage() {
                           <div className="grid grid-cols-2 gap-4">
                             <div className="flex flex-col gap-2">
                               <Label>Day</Label>
-                              <Select>
+                              <Select value={addForm.day} onValueChange={v => setAddForm({ ...addForm, day: v })}>
                                 <SelectTrigger><SelectValue placeholder="Select day" /></SelectTrigger>
                                 <SelectContent>
                                   {DAYS.map((day) => (
@@ -160,7 +272,7 @@ export default function TimetablePage() {
                             </div>
                             <div className="flex flex-col gap-2">
                               <Label>Period</Label>
-                              <Select>
+                              <Select value={addForm.period} onValueChange={v => setAddForm({ ...addForm, period: v })}>
                                 <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
                                 <SelectContent>
                                   {PERIODS.map((p) => (
@@ -172,34 +284,66 @@ export default function TimetablePage() {
                           </div>
                           <div className="flex flex-col gap-2">
                             <Label>Subject</Label>
-                            <Select>
+                            <Select value={addForm.subject} onValueChange={v => setAddForm({ ...addForm, subject: v })}>
                               <SelectTrigger><SelectValue placeholder="Select subject" /></SelectTrigger>
                               <SelectContent>
                                 {subjectsData.filter((s: any) => s.status === "active").map((sub: any) => (
-                                  <SelectItem key={sub.id} value={sub.name}>{sub.name}</SelectItem>
+                                  <SelectItem key={sub.id} value={String(sub.id)}>{sub.name}</SelectItem>
                                 ))}
                               </SelectContent>
                             </Select>
                           </div>
                           <div className="flex flex-col gap-2">
                             <Label>Teacher</Label>
-                            <Select>
+                            <Select value={addForm.teacher} onValueChange={v => setAddForm({ ...addForm, teacher: v })}>
                               <SelectTrigger><SelectValue placeholder="Select teacher" /></SelectTrigger>
                               <SelectContent>
                                 {teachers.filter((t: any) => t.status === "active").map((t: any) => (
-                                  <SelectItem key={t.id} value={t.name}>{t.name}</SelectItem>
+                                  <SelectItem key={t.id} value={String(t.id)}>{t.name}</SelectItem>
                                 ))}
                               </SelectContent>
                             </Select>
                           </div>
+                          {addTeacherId && addForm.day && (
+                            <div className="rounded-md border bg-muted/30 px-3 py-2 flex flex-col gap-1.5">
+                              <p className="text-xs font-medium text-card-foreground">
+                                {teachers.find((t: any) => t.id === addTeacherId)?.name} — {addForm.day}
+                              </p>
+                              <div className="flex flex-wrap gap-1">
+                                {PERIODS.map((p) => {
+                                  const busy = addTeacherBusyOnDay.includes(p.period)
+                                  const selected = addForm.period === String(p.period)
+                                  return (
+                                    <span key={p.period} className={`text-[10px] px-2 py-0.5 rounded-full border font-medium ${
+                                      busy && selected ? "bg-destructive/10 text-destructive border-destructive/30" :
+                                      busy ? "bg-muted text-muted-foreground border-border line-through opacity-60" :
+                                      selected ? "bg-primary/10 text-primary border-primary/30" :
+                                      "bg-muted/30 text-muted-foreground/70 border-border"
+                                    }`}>
+                                      P{p.period}
+                                    </span>
+                                  )
+                                })}
+                              </div>
+                              {addConflict && (
+                                <p className="text-xs text-destructive font-medium">
+                                  ⚠ Already teaching {addConflict.className || addConflict.class} at this slot
+                                </p>
+                              )}
+                              {!addConflict && addForm.period && (
+                                <p className="text-xs text-green-600 dark:text-green-400 font-medium">✓ Teacher is available at this slot</p>
+                              )}
+                            </div>
+                          )}
                           <div className="flex flex-col gap-2">
                             <Label>Room</Label>
-                            <Input placeholder="e.g. Block A, Room 101" />
+                            <Input placeholder="e.g. Block A, Room 101" value={addForm.room} onChange={e => setAddForm({ ...addForm, room: e.target.value })} />
                           </div>
+                          {addError && <p className="text-sm text-destructive">{addError}</p>}
                         </div>
                         <DialogFooter>
                           <Button variant="outline" onClick={() => setAddSlotOpen(false)}>Cancel</Button>
-                          <Button onClick={() => setAddSlotOpen(false)}>Add Slot</Button>
+                          <Button onClick={handleAdd} disabled={addLoading}>{addLoading ? "Saving..." : "Add Slot"}</Button>
                         </DialogFooter>
                       </DialogContent>
                     </Dialog>
@@ -238,13 +382,22 @@ export default function TimetablePage() {
                           return (
                             <td key={day} className="p-1.5">
                               {slot ? (
-                                <div className={`rounded-lg border p-2.5 ${PERIOD_COLORS[periodIndex % PERIOD_COLORS.length]} transition-colors hover:opacity-90 cursor-pointer`}>
+                                <div
+                                  className={`rounded-lg border p-2.5 ${PERIOD_COLORS[periodIndex % PERIOD_COLORS.length]} transition-colors hover:opacity-90 cursor-pointer group relative`}
+                                  onClick={() => openEdit(slot)}
+                                >
                                   <p className="text-xs font-semibold leading-tight">{slot.subjectName || slot.subject}</p>
                                   <p className="text-[10px] mt-1 opacity-80">{(slot.teacherName || slot.teacher || "").split(" ").slice(-1)[0]}</p>
                                   <div className="flex items-center gap-1 mt-1.5">
                                     <MapPin className="h-2.5 w-2.5 opacity-60" />
                                     <span className="text-[9px] opacity-70">{slot.room}</span>
                                   </div>
+                                  <button
+                                    className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 text-destructive hover:bg-destructive/20 rounded p-0.5"
+                                    onClick={e => { e.stopPropagation(); setDeleteTarget(slot) }}
+                                  >
+                                    <span className="text-[9px] font-bold">✕</span>
+                                  </button>
                                 </div>
                               ) : (
                                 <div className="rounded-lg border border-dashed border-border p-2.5 text-center min-h-[60px] flex items-center justify-center">
@@ -276,7 +429,7 @@ export default function TimetablePage() {
               <CardHeader>
                 <div className="flex items-center justify-between">
                   <div>
-                    <CardTitle className="text-base font-semibold">Academic Calendar 2025/2026</CardTitle>
+                    <CardTitle className="text-base font-semibold">Academic Calendar 2026</CardTitle>
                     <CardDescription>Key dates, events, and examination periods</CardDescription>
                   </div>
                   <Button size="sm">
@@ -325,8 +478,8 @@ export default function TimetablePage() {
                           </Badge>
                         </div>
                         <p className="text-xs text-muted-foreground mt-1">
-                          {new Date(event.date).toLocaleDateString("en-NG", { weekday: "short", year: "numeric", month: "long", day: "numeric" })}
-                          {event.endDate && ` - ${new Date(event.endDate).toLocaleDateString("en-NG", { weekday: "short", month: "long", day: "numeric" })}`}
+                          {new Date(event.date).toLocaleDateString("en-TZ", { weekday: "short", year: "numeric", month: "long", day: "numeric" })}
+                          {event.endDate && ` - ${new Date(event.endDate).toLocaleDateString("en-TZ", { weekday: "short", month: "long", day: "numeric" })}`}
                         </p>
                         <p className="text-xs text-muted-foreground/80 mt-0.5">{event.description}</p>
                       </div>
@@ -338,6 +491,116 @@ export default function TimetablePage() {
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* Edit Slot Dialog */}
+      <Dialog open={!!editTarget} onOpenChange={(o) => { if (!o) { setEditTarget(null); setEditError("") } }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle style={{ fontFamily: "var(--font-heading)" }}>Edit Timetable Slot</DialogTitle>
+            <DialogDescription>Update this lesson slot</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-4 py-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="flex flex-col gap-2">
+                <Label>Day</Label>
+                <Select value={editForm.day} onValueChange={v => setEditForm({ ...editForm, day: v })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {DAYS.map((day) => <SelectItem key={day} value={day}>{day}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label>Period</Label>
+                <Select value={editForm.period} onValueChange={v => setEditForm({ ...editForm, period: v })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {PERIODS.map((p) => <SelectItem key={p.period} value={String(p.period)}>Period {p.period} ({p.time})</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label>Subject</Label>
+              <Select value={editForm.subject} onValueChange={v => setEditForm({ ...editForm, subject: v })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {subjectsData.filter((s: any) => s.status === "active").map((sub: any) => (
+                    <SelectItem key={sub.id} value={String(sub.id)}>{sub.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label>Teacher</Label>
+              <Select value={editForm.teacher} onValueChange={v => setEditForm({ ...editForm, teacher: v })}>
+                <SelectTrigger><SelectValue placeholder="None" /></SelectTrigger>
+                <SelectContent>
+                  {teachers.filter((t: any) => t.status === "active").map((t: any) => (
+                    <SelectItem key={t.id} value={String(t.id)}>{t.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            {editTeacherId && editForm.day && (
+              <div className="rounded-md border bg-muted/30 px-3 py-2 flex flex-col gap-1.5">
+                <p className="text-xs font-medium text-card-foreground">
+                  {teachers.find((t: any) => t.id === editTeacherId)?.name} — {editForm.day}
+                </p>
+                <div className="flex flex-wrap gap-1">
+                  {PERIODS.map((p) => {
+                    const busy = editTeacherBusyOnDay.includes(p.period)
+                    const selected = editForm.period === String(p.period)
+                    return (
+                      <span key={p.period} className={`text-[10px] px-2 py-0.5 rounded-full border font-medium ${
+                        busy && selected ? "bg-destructive/10 text-destructive border-destructive/30" :
+                        busy ? "bg-muted text-muted-foreground border-border line-through opacity-60" :
+                        selected ? "bg-primary/10 text-primary border-primary/30" :
+                        "bg-muted/30 text-muted-foreground/70 border-border"
+                      }`}>
+                        P{p.period}
+                      </span>
+                    )
+                  })}
+                </div>
+                {editConflict && (
+                  <p className="text-xs text-destructive font-medium">
+                    ⚠ Already teaching {editConflict.className || editConflict.class} at this slot
+                  </p>
+                )}
+                {!editConflict && editForm.period && (
+                  <p className="text-xs text-green-600 dark:text-green-400 font-medium">✓ Teacher is available at this slot</p>
+                )}
+              </div>
+            )}
+            <div className="flex flex-col gap-2">
+              <Label>Room</Label>
+              <Input value={editForm.room} onChange={e => setEditForm({ ...editForm, room: e.target.value })} />
+            </div>
+            {editError && <p className="text-sm text-destructive">{editError}</p>}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditTarget(null)}>Cancel</Button>
+            <Button onClick={handleEdit} disabled={editLoading}>{editLoading ? "Saving..." : "Save Changes"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirm Dialog */}
+      <Dialog open={!!deleteTarget} onOpenChange={(o) => { if (!o) setDeleteTarget(null) }}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Remove Timetable Slot</DialogTitle>
+            <DialogDescription>
+              Remove <strong>{deleteTarget?.subjectName || deleteTarget?.subject}</strong> on <strong>{deleteTarget?.day}</strong>, Period {deleteTarget?.period}?
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteTarget(null)}>Cancel</Button>
+            <Button variant="destructive" onClick={handleDelete} disabled={deleteLoading}>{deleteLoading ? "Removing..." : "Remove"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   )
 }

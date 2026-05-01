@@ -1,6 +1,8 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
+import { useUser } from "@/contexts/user-context"
 import { api, getResults } from "@/lib/api-client"
 import { exportCSV } from "@/lib/utils"
 import {
@@ -40,14 +42,22 @@ const actionBadgeClass = (action: AuditAction) => {
 }
 
 export default function AuditPage() {
+  const { user, loading: authLoading } = useUser()
+  const router = useRouter()
+  useEffect(() => {
+    if (!authLoading && user && user.role !== "super_admin") router.replace("/dashboard")
+  }, [user, authLoading, router])
+
   const [auditLogs, setAuditLogs] = useState<any[]>([])
   const [search, setSearch] = useState("")
   const [actionFilter, setActionFilter] = useState("all")
   const [moduleFilter, setModuleFilter] = useState("all")
 
   useEffect(() => {
+    if (authLoading || !user) return
+    if (user.role !== "super_admin") return
     api.get("/api/audit/").then(r => setAuditLogs(getResults(r.data))).catch(() => {})
-  }, [])
+  }, [user, authLoading])
 
   const modules = Array.from(new Set(auditLogs.map((l) => l.module)))
   const successCount = auditLogs.filter((l) => l.status === "success").length
@@ -61,6 +71,9 @@ export default function AuditPage() {
       (moduleFilter === "all" || l.module === moduleFilter)
     )
   })
+
+  if (authLoading || !user) return null
+  if (user.role !== "super_admin") return null
 
   return (
     <div className="flex flex-col gap-6 p-4 md:p-6">

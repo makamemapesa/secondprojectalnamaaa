@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
+import { useUser } from "@/contexts/user-context"
 import { api, getResults } from "@/lib/api-client"
 import { DashboardHeader } from "@/components/dashboard-header"
 import { Button } from "@/components/ui/button"
@@ -17,22 +18,36 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import { ArrowLeft, Upload, Save, Heart } from "lucide-react"
+import { ArrowLeft, Upload, Save, Heart, Users, UserPlus, PlusCircle, Trash2 } from "lucide-react"
 import Link from "next/link"
 import { Checkbox } from "@/components/ui/checkbox"
 
 export default function RegisterStudentPage() {
+  const { user, loading: authLoading } = useUser()
   const router = useRouter()
+  useEffect(() => {
+    if (!authLoading && user && !["super_admin", "admin"].includes(user.role)) router.replace("/dashboard")
+  }, [user, authLoading, router])
+
   const [step, setStep] = useState(1)
   const [hasDonor, setHasDonor] = useState(false)
   const [selectedDonor, setSelectedDonor] = useState("")
   const [donorsData, setDonorsData] = useState<any[]>([])
+  const [parentMode, setParentMode] = useState<"new" | "existing">("new")
+  const [parentUserId, setParentUserId] = useState("")
+  const [parentUsers, setParentUsers] = useState<any[]>([])
 
   const activeDonors = donorsData.filter((d: any) => d.status === "active")
 
   useEffect(() => {
+    if (authLoading || !user) return
+    if (!["super_admin", "admin"].includes(user.role)) return
     api.get("/api/donors/").then(r => setDonorsData(getResults(r.data))).catch(() => {})
-  }, [])
+    api.get("/api/users/").then(r => {
+      const all = getResults(r.data)
+      setParentUsers(all.filter((u: any) => u.role === "parent"))
+    }).catch(() => {})
+  }, [user, authLoading])
   const [donorNumber, setDonorNumber] = useState("")
   const [isOrphan, setIsOrphan] = useState(false)
   const [form, setForm] = useState({
@@ -40,51 +55,116 @@ export default function RegisterStudentPage() {
     gender: "", bloodGroup: "", religion: "", stateOfOrigin: "", address: "",
     parentName: "", relationship: "", parentPhone: "", parentEmail: "",
     occupation: "", officeAddress: "", homeAddress: "",
-    emergencyName: "", emergencyPhone: "",
-    admissionClass: "", academicSession: "2025-2026", admissionDate: "",
-    studentType: "", previousSchool: "", previousClass: "", regNo: "",
+    admissionClass: "", academicSession: "2026", admissionDate: "",
+    studentType: "Day", previousSchool: "", previousClass: "", regNo: "",
   })
+  const [emergencyContacts, setEmergencyContacts] = useState([{ name: "", phone: "", relationship: "" }])
+  const addEmergencyContact = () => setEmergencyContacts(prev => [...prev, { name: "", phone: "", relationship: "" }])
+  const removeEmergencyContact = (i: number) => setEmergencyContacts(prev => prev.filter((_, idx) => idx !== i))
+  const setEC = (i: number, key: string, value: string) => setEmergencyContacts(prev => prev.map((ec, idx) => idx === i ? { ...ec, [key]: value } : ec))
   const [files, setFiles] = useState<Record<string, File | null>>({})
   const [submitting, setSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState("")
   const [classes, setClasses] = useState<any[]>([])
 
   useEffect(() => {
+    if (authLoading || !user) return
+    if (!["super_admin", "admin"].includes(user.role)) return
     api.get("/api/classes/").then(r => setClasses(getResults(r.data))).catch(() => {})
-  }, [])
+  }, [user, authLoading])
 
   const setField = (key: string, value: string) => setForm(prev => ({ ...prev, [key]: value }))
 
   const DOCS = [
-    { key: "passport", label: "Passport Photograph *", accept: "image/*" },
+    { key: "passport_photo", label: "Passport Photograph *", accept: "image/*" },
     { key: "birth_certificate", label: "Birth Certificate *", accept: ".pdf,image/*" },
-    { key: "school_report", label: "Previous School Report", accept: ".pdf,image/*" },
+    { key: "previous_report", label: "Previous School Report", accept: ".pdf,image/*" },
     { key: "transfer_certificate", label: "Transfer Certificate", accept: ".pdf,image/*" },
     { key: "medical_certificate", label: "Medical Certificate", accept: ".pdf,image/*" },
     { key: "other", label: "Other Documents", accept: ".pdf,image/*" },
   ]
 
   const handleSubmit = async () => {
+    if (!user || !["super_admin", "admin"].includes(user.role)) return
+    setSubmitError("")
+    // Basic validation
+    if (!form.firstName || !form.lastName || !form.dateOfBirth || !form.gender) {
+      setSubmitError("Please fill in all required personal fields (first name, last name, date of birth, gender).")
+      setStep(1)
+      return
+    }
+    if (!form.admissionClass || !form.admissionDate || !form.regNo) {
+      setSubmitError("Please fill in all required academic fields (class, admission date, reg. number).")
+      setStep(3)
+      return
+    }
+    if (!form.studentType) {
+      setSubmitError("Please select a student type (Day or Boarding).")
+      setStep(3)
+      return
+    }
+    // If any parent field is provided, all 3 required parent fields must be filled
+    const hasParentData = !!(form.parentName || form.parentPhone || form.relationship)
+    if (hasParentData) {
+      if (!form.parentName) {
+        setSubmitError("Parent/Guardian full name is required.")
+        setStep(2)
+        return
+      }
+      if (!form.parentPhone) {
+        setSubmitError("Parent/Guardian phone number is required.")
+        setStep(2)
+        return
+      }
+      if (!form.relationship) {
+        setSubmitError("Parent/Guardian relationship is required.")
+        setStep(2)
+        return
+      }
+    }
     setSubmitting(true)
     try {
       const payload: any = {
-        firstName: form.firstName, lastName: form.lastName, middleName: form.middleName,
-        dateOfBirth: form.dateOfBirth, gender: form.gender, bloodGroup: form.bloodGroup,
-        religion: form.religion, stateOfOrigin: form.stateOfOrigin, address: form.address,
+        firstName: form.firstName,
+        lastName: form.lastName,
+        middleName: form.middleName,
+        dateOfBirth: form.dateOfBirth,
+        gender: form.gender,
+        bloodGroup: form.bloodGroup,
+        religion: form.religion,
+        stateOfOrigin: form.stateOfOrigin,
+        residentialAddress: form.address,
         isOrphan,
-        parentName: form.parentName, relationship: form.relationship,
-        parentPhone: form.parentPhone, parentEmail: form.parentEmail,
-        occupation: form.occupation, officeAddress: form.officeAddress,
-        homeAddress: form.homeAddress, emergencyContactName: form.emergencyName,
-        emergencyContactPhone: form.emergencyPhone,
-        currentClass: form.admissionClass, academicSession: form.academicSession,
-        admissionDate: form.admissionDate, studentType: form.studentType,
-        previousSchool: form.previousSchool, previousClass: form.previousClass,
+        studentClass: Number(form.admissionClass),
+        academicSession: form.academicSession,
+        admissionDate: form.admissionDate,
+        studentType: form.studentType || "Day",
+        previousSchool: form.previousSchool,
+        previousClass: form.previousClass,
         regNo: form.regNo,
       }
+      // Only include parent if all 3 required fields are filled
+      if (hasParentData && form.parentName && form.parentPhone && form.relationship) {
+        payload.parent = {
+          fullName: form.parentName,
+          relationship: form.relationship,
+          phone: form.parentPhone,
+          email: form.parentEmail,
+          occupation: form.occupation,
+          officeAddress: form.officeAddress,
+          homeAddress: form.homeAddress,
+        }
+        if (parentMode === "existing" && parentUserId) {
+          payload.parentUserId = Number(parentUserId)
+        }
+      }
+      const filledContacts = emergencyContacts.filter(ec => ec.name.trim() || ec.phone.trim())
+      if (filledContacts.length > 0) payload.emergencyContacts = filledContacts
       if (hasDonor && selectedDonor) {
         payload.donor = Number(selectedDonor)
         payload.donorNumber = donorNumber
       }
+      console.log("[Register] Submitting payload:", JSON.stringify(payload, null, 2))
       const res = await api.post("/api/students/", payload)
       const studentId = res.data.id
       for (const [key, file] of Object.entries(files)) {
@@ -95,12 +175,40 @@ export default function RegisterStudentPage() {
         await api.post(`/api/students/${studentId}/upload_document/`, fd)
       }
       router.push("/dashboard/students")
-    } catch (e) {
-      console.error(e)
+    } catch (e: any) {
+      const d = e?.response?.data
+      console.error("[Register] Error response:", JSON.stringify(d, null, 2))
+      if (d && typeof d === "object") {
+        // Parse DRF field errors into a readable list
+        const lines: string[] = []
+        const fieldLabels: Record<string, string> = {
+          reg_no: "Registration Number", first_name: "First Name", last_name: "Last Name",
+          date_of_birth: "Date of Birth", gender: "Gender", student_class: "Class",
+          student_type: "Student Type", admission_date: "Admission Date",
+          academic_session: "Academic Session", blood_group: "Blood Group",
+          non_field_errors: "Error",
+        }
+        for (const [key, val] of Object.entries(d)) {
+          const label = fieldLabels[key] || key
+          if (key === "parent" && typeof val === "object") {
+            for (const [pk, pv] of Object.entries(val as Record<string, any>)) {
+              lines.push(`Parent ${pk}: ${Array.isArray(pv) ? pv.join(", ") : pv}`)
+            }
+          } else {
+            lines.push(`${label}: ${Array.isArray(val) ? val.join(", ") : val}`)
+          }
+        }
+        setSubmitError(lines.join("\n"))
+      } else {
+        setSubmitError("Registration failed. Please check all fields and try again.")
+      }
     } finally {
       setSubmitting(false)
     }
   }
+
+  if (authLoading || !user) return null
+  if (!["super_admin", "admin"].includes(user.role)) return null
 
   return (
     <>
@@ -177,8 +285,8 @@ export default function RegisterStudentPage() {
                       <SelectValue placeholder="Select gender" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="male">Male</SelectItem>
-                      <SelectItem value="female">Female</SelectItem>
+                      <SelectItem value="Male">Male</SelectItem>
+                      <SelectItem value="Female">Female</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -202,9 +310,9 @@ export default function RegisterStudentPage() {
                       <SelectValue placeholder="Select religion" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="islam">Islam</SelectItem>
-                      <SelectItem value="christianity">Christianity</SelectItem>
-                      <SelectItem value="other">Other</SelectItem>
+                      <SelectItem value="Islam">Islam</SelectItem>
+                      <SelectItem value="Christianity">Christianity</SelectItem>
+                      <SelectItem value="Other">Other</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -245,13 +353,90 @@ export default function RegisterStudentPage() {
           <Card>
             <CardHeader>
               <CardTitle style={{ fontFamily: "var(--font-heading)" }}>Parent / Guardian Information</CardTitle>
-              <CardDescription>Enter the parent or guardian&apos;s details</CardDescription>
+              <CardDescription>Select an existing parent account or enter new parent details</CardDescription>
             </CardHeader>
             <CardContent>
+              {/* Mode toggle */}
+              <div className="flex gap-3 mb-6">
+                <button
+                  type="button"
+                  onClick={() => setParentMode("existing")}
+                  className={`flex-1 flex items-center gap-3 rounded-xl border-2 p-4 text-left transition-colors ${
+                    parentMode === "existing" ? "border-primary bg-primary/5" : "border-border hover:border-primary/30"
+                  }`}
+                >
+                  <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${parentMode === "existing" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
+                    <Users className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold">Select Existing Parent</p>
+                    <p className="text-xs text-muted-foreground">Parent already has a system account</p>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setParentMode("new"); setParentUserId("") }}
+                  className={`flex-1 flex items-center gap-3 rounded-xl border-2 p-4 text-left transition-colors ${
+                    parentMode === "new" ? "border-primary bg-primary/5" : "border-border hover:border-primary/30"
+                  }`}
+                >
+                  <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${parentMode === "new" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
+                    <UserPlus className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold">Enter New Parent</p>
+                    <p className="text-xs text-muted-foreground">Fill in parent details manually</p>
+                  </div>
+                </button>
+              </div>
+
+              {/* Existing parent selector */}
+              {parentMode === "existing" && (
+                <div className="mb-6">
+                  <Label className="mb-2 block">Select Parent Account *</Label>
+                  {parentUsers.length === 0 ? (
+                    <div className="rounded-lg border border-border bg-muted/30 p-4 text-center text-sm text-muted-foreground">
+                      No parent accounts found. Create one in User Management first, or enter new parent details.
+                    </div>
+                  ) : (
+                    <Select value={parentUserId} onValueChange={(v) => {
+                      setParentUserId(v)
+                      const pu = parentUsers.find((u: any) => String(u.id) === v)
+                      if (pu) {
+                        const pi = pu.parentInfo
+                        setForm(f => ({
+                          ...f,
+                          parentName: pi?.fullName || [pu.firstName, pu.lastName].filter(Boolean).join(" ") || "",
+                          relationship: pi?.relationship || "",
+                          parentPhone: pi?.phone || "",
+                          parentEmail: pi?.email || pu.email || "",
+                          occupation: pi?.occupation || "",
+                          officeAddress: pi?.officeAddress || "",
+                          homeAddress: pi?.homeAddress || "",
+                        }))
+                      }
+                    }}>
+                      <SelectTrigger><SelectValue placeholder="Choose a parent account" /></SelectTrigger>
+                      <SelectContent>
+                        {parentUsers.map((u: any) => (
+                          <SelectItem key={u.id} value={String(u.id)}>
+                            <span className="font-medium">{[u.firstName, u.lastName].filter(Boolean).join(" ") || u.email}</span>
+                            {u.parentInfo && <span className="ml-2 text-xs text-muted-foreground">— {u.parentInfo.phone}</span>}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                  {parentUserId && (
+                    <p className="mt-2 text-xs text-accent">✓ Parent info auto-filled below. Only <strong>Relationship</strong> can be changed.</p>
+                  )}
+                </div>
+              )}
+
               <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                 <div className="flex flex-col gap-2">
                   <Label>Full Name *</Label>
-                  <Input placeholder="Enter parent/guardian name" value={form.parentName} onChange={e => setField("parentName", e.target.value)} />
+                  <Input placeholder="Enter parent/guardian name" value={form.parentName} onChange={e => setField("parentName", e.target.value)} disabled={parentMode === "existing" && !!parentUserId && !!form.parentName} className={parentMode === "existing" && !!parentUserId && !!form.parentName ? "bg-muted text-muted-foreground" : ""} />
                 </div>
                 <div className="flex flex-col gap-2">
                   <Label>Relationship *</Label>
@@ -268,39 +453,69 @@ export default function RegisterStudentPage() {
                 </div>
                 <div className="flex flex-col gap-2">
                   <Label>Phone Number *</Label>
-                  <Input type="tel" placeholder="+234 XXX XXX XXXX" value={form.parentPhone} onChange={e => setField("parentPhone", e.target.value)} />
+                  <Input type="tel" placeholder="+234 XXX XXX XXXX" value={form.parentPhone} onChange={e => setField("parentPhone", e.target.value)} disabled={parentMode === "existing" && !!parentUserId && !!form.parentPhone} className={parentMode === "existing" && !!parentUserId && !!form.parentPhone ? "bg-muted text-muted-foreground" : ""} />
                 </div>
                 <div className="flex flex-col gap-2">
                   <Label>Email Address</Label>
-                  <Input type="email" placeholder="Enter email" value={form.parentEmail} onChange={e => setField("parentEmail", e.target.value)} />
+                  <Input type="email" placeholder="Enter email" value={form.parentEmail} onChange={e => setField("parentEmail", e.target.value)} disabled={parentMode === "existing" && !!parentUserId && !!form.parentEmail} className={parentMode === "existing" && !!parentUserId && !!form.parentEmail ? "bg-muted text-muted-foreground" : ""} />
                 </div>
                 <div className="flex flex-col gap-2">
                   <Label>Occupation</Label>
-                  <Input placeholder="Enter occupation" value={form.occupation} onChange={e => setField("occupation", e.target.value)} />
+                  <Input placeholder="Enter occupation" value={form.occupation} onChange={e => setField("occupation", e.target.value)} disabled={parentMode === "existing" && !!parentUserId && !!form.occupation} className={parentMode === "existing" && !!parentUserId && !!form.occupation ? "bg-muted text-muted-foreground" : ""} />
                 </div>
                 <div className="flex flex-col gap-2">
                   <Label>Office Address</Label>
-                  <Input placeholder="Enter office address" value={form.officeAddress} onChange={e => setField("officeAddress", e.target.value)} />
+                  <Input placeholder="Enter office address" value={form.officeAddress} onChange={e => setField("officeAddress", e.target.value)} disabled={parentMode === "existing" && !!parentUserId && !!form.officeAddress} className={parentMode === "existing" && !!parentUserId && !!form.officeAddress ? "bg-muted text-muted-foreground" : ""} />
                 </div>
                 <div className="flex flex-col gap-2 md:col-span-2">
                   <Label>Home Address</Label>
-                  <Textarea placeholder="Enter home address" rows={3} value={form.homeAddress} onChange={e => setField("homeAddress", e.target.value)} />
+                  <Textarea placeholder="Enter home address" rows={3} value={form.homeAddress} onChange={e => setField("homeAddress", e.target.value)} disabled={parentMode === "existing" && !!parentUserId && !!form.homeAddress} className={parentMode === "existing" && !!parentUserId && !!form.homeAddress ? "bg-muted text-muted-foreground" : ""} />
                 </div>
               </div>
 
               <Separator className="my-6" />
 
-              <p className="text-sm font-medium text-muted-foreground mb-4">Emergency Contact (if different from parent)</p>
-              <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                <div className="flex flex-col gap-2">
-                  <Label>Emergency Contact Name</Label>
-                  <Input placeholder="Enter name" value={form.emergencyName} onChange={e => setField("emergencyName", e.target.value)} />
-                </div>
-                <div className="flex flex-col gap-2">
-                  <Label>Emergency Contact Phone</Label>
-                  <Input type="tel" placeholder="+234 XXX XXX XXXX" value={form.emergencyPhone} onChange={e => setField("emergencyPhone", e.target.value)} />
-                </div>
+              <div className="flex items-center justify-between mb-4">
+                <p className="text-sm font-medium text-muted-foreground">Emergency Contacts <span className="text-xs">(if different from parent)</span></p>
+                <Button type="button" variant="outline" size="sm" onClick={addEmergencyContact}>
+                  <PlusCircle className="h-4 w-4 mr-1" /> Add Contact
+                </Button>
               </div>
+              {emergencyContacts.map((ec, i) => (
+                <div key={i} className="rounded-lg border border-border p-4 mb-3 relative">
+                  {emergencyContacts.length > 1 && (
+                    <button type="button" onClick={() => removeEmergencyContact(i)} className="absolute top-3 right-3 text-muted-foreground hover:text-destructive">
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                  <p className="text-xs font-semibold text-muted-foreground mb-3">Contact {i + 1}</p>
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                    <div className="flex flex-col gap-2">
+                      <Label>Name</Label>
+                      <Input placeholder="Full name" value={ec.name} onChange={e => setEC(i, "name", e.target.value)} />
+                    </div>
+                    <div className="flex flex-col gap-2">
+                      <Label>Phone</Label>
+                      <Input type="tel" placeholder="+234 XXX XXX XXXX" value={ec.phone} onChange={e => setEC(i, "phone", e.target.value)} />
+                    </div>
+                    <div className="flex flex-col gap-2">
+                      <Label>Relationship</Label>
+                      <Select value={ec.relationship} onValueChange={v => setEC(i, "relationship", v)}>
+                        <SelectTrigger><SelectValue placeholder="Select..." /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="uncle">Uncle</SelectItem>
+                          <SelectItem value="aunt">Aunt</SelectItem>
+                          <SelectItem value="grandparent">Grandparent</SelectItem>
+                          <SelectItem value="sibling">Sibling</SelectItem>
+                          <SelectItem value="neighbour">Neighbour</SelectItem>
+                          <SelectItem value="family_friend">Family Friend</SelectItem>
+                          <SelectItem value="other">Other</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                </div>
+              ))}
 
               <div className="mt-6 flex justify-between">
                 <Button variant="outline" onClick={() => setStep(1)}>Previous</Button>
@@ -339,8 +554,9 @@ export default function RegisterStudentPage() {
                       <SelectValue placeholder="Select session" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="2025-2026">2025/2026</SelectItem>
-                      <SelectItem value="2026-2027">2026/2027</SelectItem>
+                      <SelectItem value="2025">2025</SelectItem>
+                      <SelectItem value="2026">2026</SelectItem>
+                      <SelectItem value="2027">2027</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -355,8 +571,8 @@ export default function RegisterStudentPage() {
                       <SelectValue placeholder="Select type" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="day">Day Student</SelectItem>
-                      <SelectItem value="boarding">Boarding Student</SelectItem>
+                      <SelectItem value="Day">Day Student</SelectItem>
+                      <SelectItem value="Boarding">Boarding Student</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -502,6 +718,14 @@ export default function RegisterStudentPage() {
                   <Save className="mr-2 h-4 w-4" /> {submitting ? "Registering..." : "Complete Registration"}
                 </Button>
               </div>
+              {submitError && (
+                <div className="mt-3 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3">
+                  <p className="text-xs font-semibold text-destructive mb-1">Registration failed — please fix the following:</p>
+                  {submitError.split("\n").map((line, i) => (
+                    <p key={i} className="text-xs text-destructive">{line}</p>
+                  ))}
+                </div>
+              )}
             </CardContent>
           </Card>
         )}

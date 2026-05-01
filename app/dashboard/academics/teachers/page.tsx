@@ -1,6 +1,8 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
+import { useUser } from "@/contexts/user-context"
 import { api, getResults } from "@/lib/api-client"
 import {
   Search,
@@ -96,7 +98,7 @@ function TeacherDetailDialog({ teacher }: { teacher: any }) {
           </div>
           <div className="flex flex-col gap-1 rounded-lg bg-muted/50 p-3">
             <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Join Date</span>
-            <span className="text-sm font-semibold text-card-foreground">{new Date(teacher.joinDate).toLocaleDateString("en-NG", { year: "numeric", month: "short" })}</span>
+            <span className="text-sm font-semibold text-card-foreground">{new Date(teacher.joinDate).toLocaleDateString("en-TZ", { year: "numeric", month: "short" })}</span>
           </div>
           <div className="flex flex-col gap-1 rounded-lg bg-muted/50 p-3">
             <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Gender</span>
@@ -135,19 +137,19 @@ function TeacherDetailDialog({ teacher }: { teacher: any }) {
           <div className="flex flex-col gap-2">
             <div className="flex items-center gap-2">
               <BookOpen className="h-4 w-4 text-muted-foreground" />
-              <span className="text-sm text-card-foreground">Subjects: <strong>{(teacher.subjectNames || teacher.subjects || []).join(", ")}</strong></span>
+              <span className="text-sm text-card-foreground">Subjects: <strong>{(teacher.subject_names || teacher.subjectNames || teacher.subjects || []).join(", ")}</strong></span>
             </div>
             <div className="flex items-center gap-2">
               <GraduationCap className="h-4 w-4 text-muted-foreground" />
               <span className="text-sm text-card-foreground">
-                Class Teacher of: <strong>{teacher.classTeacherOf || "Not assigned"}</strong>
+                Class Teacher of: <strong>{teacher.class_teacher_of || teacher.classTeacherOf || "Not assigned"}</strong>
               </span>
             </div>
           </div>
           <div className="flex flex-col gap-1.5 mt-1">
-              <span className="text-[11px] text-muted-foreground">Assigned Classes ({(teacher.assignedClassNames || teacher.assignedClasses || []).length})</span>
+              <span className="text-[11px] text-muted-foreground">Assigned Classes ({(teacher.assigned_class_names || teacher.assignedClassNames || teacher.assignedClasses || []).length})</span>
             <div className="flex flex-wrap gap-2">
-              {(teacher.assignedClassNames || teacher.assignedClasses || []).map((cls: string) => (
+              {(teacher.assigned_class_names || teacher.assignedClassNames || teacher.assignedClasses || []).map((cls: string) => (
                 <Badge key={cls} variant="secondary" className="text-xs">{cls}</Badge>
               ))}
             </div>
@@ -167,7 +169,7 @@ function TeacherDetailDialog({ teacher }: { teacher: any }) {
           </div>
           <div className="flex flex-col gap-1 rounded-lg bg-muted/50 p-3">
             <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Monthly Salary</span>
-            <span className="text-sm font-semibold text-card-foreground">NGN {(teacher.salary ?? 0).toLocaleString()}</span>
+            <span className="text-sm font-semibold text-card-foreground">TSh {(teacher.salary ?? 0).toLocaleString()}</span>
           </div>
         </div>
       </div>
@@ -175,26 +177,116 @@ function TeacherDetailDialog({ teacher }: { teacher: any }) {
   )
 }
 
+const EMPTY_TEACHER = {
+  name: "", email: "", phone: "", gender: "", qualification: "",
+  joinDate: "", department: "", salary: "0", yearsOfExperience: "0",
+  status: "active", subjects: [] as number[],
+}
+
 export default function TeachersPage() {
+  const { user, loading: authLoading } = useUser()
+  const router = useRouter()
+  useEffect(() => {
+    if (!authLoading && user && !["super_admin", "admin"].includes(user.role)) router.replace("/dashboard")
+  }, [user, authLoading, router])
+
   const [searchQuery, setSearchQuery] = useState("")
   const [deptFilter, setDeptFilter] = useState("all")
   const [statusFilter, setStatusFilter] = useState("all")
-  const [addDialogOpen, setAddDialogOpen] = useState(false)
   const [viewingTeacher, setViewingTeacher] = useState<any>(null)
   const [teachers, setTeachers] = useState<any[]>([])
   const [subjectsList, setSubjectsList] = useState<any[]>([])
 
+  const [addOpen, setAddOpen] = useState(false)
+  const [addForm, setAddForm] = useState({ ...EMPTY_TEACHER })
+  const [addLoading, setAddLoading] = useState(false)
+  const [addError, setAddError] = useState("")
+
+  const [editTarget, setEditTarget] = useState<any>(null)
+  const [editForm, setEditForm] = useState({ ...EMPTY_TEACHER })
+  const [editLoading, setEditLoading] = useState(false)
+  const [editError, setEditError] = useState("")
+
+  const [deleteTarget, setDeleteTarget] = useState<any>(null)
+  const [deleteLoading, setDeleteLoading] = useState(false)
+
+  const fetchTeachers = () => api.get("/api/teachers/").then(r => setTeachers(getResults(r.data))).catch(() => {})
+
   useEffect(() => {
-    api.get("/api/teachers/").then(r => setTeachers(getResults(r.data))).catch(() => {})
+    if (authLoading || !user) return
+    if (!["super_admin", "admin"].includes(user.role)) return
+    fetchTeachers()
     api.get("/api/subjects/").then(r => setSubjectsList(getResults(r.data))).catch(() => {})
-  }, [])
+  }, [user, authLoading])
+
+  const buildPayload = (form: typeof EMPTY_TEACHER) => ({
+    name: form.name,
+    email: form.email,
+    phone: form.phone,
+    gender: form.gender,
+    qualification: form.qualification,
+    joinDate: form.joinDate || null,
+    department: form.department,
+    salary: parseFloat(form.salary) || 0,
+    yearsOfExperience: parseInt(form.yearsOfExperience) || 0,
+    status: form.status,
+    subjects: form.subjects,
+  })
+
+  const handleAdd = () => {
+    if (!user || !["super_admin", "admin"].includes(user.role)) return
+    setAddLoading(true); setAddError("")
+    api.post("/api/teachers/", buildPayload(addForm))
+      .then(() => { fetchTeachers(); setAddOpen(false); setAddForm({ ...EMPTY_TEACHER }) })
+      .catch((e: any) => setAddError(e?.response?.data?.detail || "Failed to add teacher"))
+      .finally(() => setAddLoading(false))
+  }
+
+  const openEdit = (teacher: any) => {
+    setEditForm({
+      name: teacher.name || "",
+      email: teacher.email || "",
+      phone: teacher.phone || "",
+      gender: teacher.gender || "",
+      qualification: teacher.qualification || "",
+      joinDate: teacher.joinDate || "",
+      department: teacher.department || "",
+      salary: String(teacher.salary ?? 0),
+      yearsOfExperience: String(teacher.yearsOfExperience ?? 0),
+      status: teacher.status || "active",
+      subjects: Array.isArray(teacher.subjects) ? teacher.subjects : [],
+    })
+    setEditTarget(teacher)
+  }
+
+  const handleEdit = () => {
+    if (!user || !["super_admin", "admin"].includes(user.role)) return
+    setEditLoading(true); setEditError("")
+    api.patch(`/api/teachers/${editTarget.id}/`, buildPayload(editForm))
+      .then(() => { fetchTeachers(); setEditTarget(null) })
+      .catch((e: any) => setEditError(e?.response?.data?.detail || "Failed to update teacher"))
+      .finally(() => setEditLoading(false))
+  }
+
+  const handleDelete = () => {
+    if (!user || !["super_admin", "admin"].includes(user.role)) return
+    setDeleteLoading(true)
+    api.delete(`/api/teachers/${deleteTarget.id}/`)
+      .then(() => { fetchTeachers(); setDeleteTarget(null) })
+      .catch(() => {})
+      .finally(() => setDeleteLoading(false))
+  }
+
+  const toggleSubject = (form: typeof EMPTY_TEACHER, setForm: (f: typeof EMPTY_TEACHER) => void, id: number) => {
+    setForm({ ...form, subjects: form.subjects.includes(id) ? form.subjects.filter(s => s !== id) : [...form.subjects, id] })
+  }
 
   const departmentList = Array.from(new Set(teachers.map((t: any) => t.department).filter(Boolean))) as string[]
 
   const filteredTeachers = teachers.filter((teacher) => {
     const matchesSearch = teacher.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       teacher.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (teacher.subjectNames || teacher.subjects || []).some((s: string) => s.toLowerCase().includes(searchQuery.toLowerCase()))
+      (teacher.subject_names || teacher.subjectNames || teacher.subjects || []).some((s: string) => s.toLowerCase().includes(searchQuery.toLowerCase()))
     const matchesDept = deptFilter === "all" || teacher.department === deptFilter
     const matchesStatus = statusFilter === "all" || teacher.status === statusFilter
     return matchesSearch && matchesDept && matchesStatus
@@ -202,8 +294,11 @@ export default function TeachersPage() {
 
   const activeCount = teachers.filter(t => t.status === "active").length
   const onLeaveCount = teachers.filter(t => t.status === "on_leave").length
-  const totalSalary = teachers.reduce((sum: number, t: any) => sum + (t.salary ?? 0), 0)
+  const totalSalary = teachers.reduce((sum: number, t: any) => sum + (Number(t.salary) || 0), 0)
   const avgExperience = teachers.length > 0 ? Math.round(teachers.reduce((sum: number, t: any) => sum + (t.yearsOfExperience ?? 0), 0) / teachers.length) : 0
+
+  if (authLoading || !user) return null
+  if (!["super_admin", "admin"].includes(user.role)) return null
 
   return (
     <>
@@ -284,7 +379,7 @@ export default function TeachersPage() {
                 <Button variant="outline" size="sm">
                   <Download className="mr-2 h-4 w-4" /> Export
                 </Button>
-                <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
+                <Dialog open={addOpen} onOpenChange={(o) => { setAddOpen(o); if (!o) { setAddForm({ ...EMPTY_TEACHER }); setAddError("") } }}>
                   <DialogTrigger asChild>
                     <Button size="sm">
                       <Plus className="mr-2 h-4 w-4" /> Add Teacher
@@ -299,11 +394,11 @@ export default function TeachersPage() {
                       <div className="grid grid-cols-2 gap-4">
                         <div className="flex flex-col gap-2">
                           <Label>Full Name</Label>
-                          <Input placeholder="Enter full name" />
+                          <Input placeholder="Enter full name" value={addForm.name} onChange={e => setAddForm({ ...addForm, name: e.target.value })} />
                         </div>
                         <div className="flex flex-col gap-2">
                           <Label>Gender</Label>
-                          <Select>
+                          <Select value={addForm.gender} onValueChange={v => setAddForm({ ...addForm, gender: v })}>
                             <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
                             <SelectContent>
                               <SelectItem value="Male">Male</SelectItem>
@@ -315,55 +410,67 @@ export default function TeachersPage() {
                       <div className="grid grid-cols-2 gap-4">
                         <div className="flex flex-col gap-2">
                           <Label>Email</Label>
-                          <Input type="email" placeholder="Enter email" />
+                          <Input type="email" placeholder="Enter email" value={addForm.email} onChange={e => setAddForm({ ...addForm, email: e.target.value })} />
                         </div>
                         <div className="flex flex-col gap-2">
                           <Label>Phone</Label>
-                          <Input type="tel" placeholder="+234..." />
+                          <Input type="tel" placeholder="+234..." value={addForm.phone} onChange={e => setAddForm({ ...addForm, phone: e.target.value })} />
                         </div>
                       </div>
                       <div className="grid grid-cols-2 gap-4">
                         <div className="flex flex-col gap-2">
                           <Label>Qualification</Label>
-                          <Input placeholder="e.g. M.Sc Physics" />
+                          <Input placeholder="e.g. M.Sc Physics" value={addForm.qualification} onChange={e => setAddForm({ ...addForm, qualification: e.target.value })} />
                         </div>
                         <div className="flex flex-col gap-2">
                           <Label>Years of Experience</Label>
-                          <Input type="number" placeholder="0" min={0} />
+                          <Input type="number" placeholder="0" min={0} value={addForm.yearsOfExperience} onChange={e => setAddForm({ ...addForm, yearsOfExperience: e.target.value })} />
                         </div>
                       </div>
                       <div className="grid grid-cols-2 gap-4">
                         <div className="flex flex-col gap-2">
                           <Label>Department</Label>
-                          <Select>
-                            <SelectTrigger><SelectValue placeholder="Select dept" /></SelectTrigger>
-                            <SelectContent>
-                            {departmentList.map((dept) => (
-                                <SelectItem key={dept} value={dept}>{dept}</SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                          <Input placeholder="e.g. Sciences" list="dept-add-list" value={addForm.department} onChange={e => setAddForm({ ...addForm, department: e.target.value })} />
+                          <datalist id="dept-add-list">{departmentList.map(d => <option key={d} value={d} />)}</datalist>
                         </div>
                         <div className="flex flex-col gap-2">
-                          <Label>Subject</Label>
-                          <Select>
-                            <SelectTrigger><SelectValue placeholder="Primary subject" /></SelectTrigger>
+                          <Label>Join Date</Label>
+                          <Input type="date" value={addForm.joinDate} onChange={e => setAddForm({ ...addForm, joinDate: e.target.value })} />
+                        </div>
+                      </div>
+                      <div className="flex flex-col gap-2">
+                        <Label>Monthly Salary (TSh)</Label>
+                        <Input type="number" placeholder="e.g. 250000" value={addForm.salary} onChange={e => setAddForm({ ...addForm, salary: e.target.value })} />
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="flex flex-col gap-2">
+                          <Label>Status</Label>
+                          <Select value={addForm.status} onValueChange={v => setAddForm({ ...addForm, status: v })}>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
                             <SelectContent>
-                              {subjectsList.filter((s: any) => s.status === "active").map((sub: any) => (
-                                <SelectItem key={sub.id} value={sub.name}>{sub.name}</SelectItem>
-                              ))}
+                              <SelectItem value="active">Active</SelectItem>
+                              <SelectItem value="on_leave">On Leave</SelectItem>
+                              <SelectItem value="inactive">Inactive</SelectItem>
                             </SelectContent>
                           </Select>
                         </div>
                       </div>
                       <div className="flex flex-col gap-2">
-                        <Label>Monthly Salary (NGN)</Label>
-                        <Input type="number" placeholder="e.g. 250000" />
+                        <Label>Subjects Taught</Label>
+                        <div className="flex flex-wrap gap-2 rounded-md border border-border p-3">
+                          {subjectsList.filter((s: any) => s.status === "active").map((sub: any) => (
+                            <label key={sub.id} className="flex items-center gap-1.5 cursor-pointer">
+                              <input type="checkbox" checked={addForm.subjects.includes(sub.id)} onChange={() => toggleSubject(addForm, setAddForm, sub.id)} />
+                              <span className="text-sm">{sub.name}</span>
+                            </label>
+                          ))}
+                        </div>
                       </div>
+                      {addError && <p className="text-sm text-destructive">{addError}</p>}
                     </div>
                     <DialogFooter>
-                      <Button variant="outline" onClick={() => setAddDialogOpen(false)}>Cancel</Button>
-                      <Button onClick={() => setAddDialogOpen(false)}>Add Teacher</Button>
+                      <Button variant="outline" onClick={() => setAddOpen(false)}>Cancel</Button>
+                      <Button onClick={handleAdd} disabled={addLoading}>{addLoading ? "Saving..." : "Add Teacher"}</Button>
                     </DialogFooter>
                   </DialogContent>
                 </Dialog>
@@ -440,20 +547,20 @@ export default function TeachersPage() {
                         <span className="text-sm text-card-foreground">{teacher.department}</span>
                       </TableCell>
                       <TableCell>
-                        <span className="text-sm text-card-foreground">{(teacher.subjectNames || teacher.subjects || []).join(", ")}</span>
+                        <span className="text-sm text-card-foreground">{(teacher.subject_names || teacher.subjectNames || teacher.subjects || []).join(", ")}</span>
                       </TableCell>
                       <TableCell className="hidden lg:table-cell">
                         <div className="flex flex-wrap gap-1">
-                          {(teacher.assignedClassNames || teacher.assignedClasses || []).slice(0, 3).map((cls: string) => (
+                          {(teacher.assigned_class_names || teacher.assignedClassNames || teacher.assignedClasses || []).slice(0, 3).map((cls: string) => (
                             <Badge key={cls} variant="secondary" className="text-[10px]">{cls}</Badge>
                           ))}
-                          {(teacher.assignedClassNames || teacher.assignedClasses || []).length > 3 && (
-                            <Badge variant="secondary" className="text-[10px]">+{(teacher.assignedClassNames || teacher.assignedClasses || []).length - 3}</Badge>
+                          {(teacher.assigned_class_names || teacher.assignedClassNames || teacher.assignedClasses || []).length > 3 && (
+                            <Badge variant="secondary" className="text-[10px]">+{(teacher.assigned_class_names || teacher.assignedClassNames || teacher.assignedClasses || []).length - 3}</Badge>
                           )}
                         </div>
                       </TableCell>
                       <TableCell className="hidden lg:table-cell">
-                        <span className="text-sm text-muted-foreground">{teacher.classTeacherOf || "-"}</span>
+                        <span className="text-sm text-muted-foreground">{teacher.class_teacher_of || teacher.classTeacherOf || "-"}</span>
                       </TableCell>
                       <TableCell>
                         <Badge variant="secondary" className={`text-[11px] ${
@@ -476,14 +583,11 @@ export default function TeachersPage() {
                             <DropdownMenuItem onClick={() => setViewingTeacher(teacher)}>
                               <Eye className="mr-2 h-4 w-4" /> View Profile
                             </DropdownMenuItem>
-                            <DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => openEdit(teacher)}>
                               <Edit className="mr-2 h-4 w-4" /> Edit Teacher
                             </DropdownMenuItem>
-                            <DropdownMenuItem>
-                              <BookOpen className="mr-2 h-4 w-4" /> Assign Classes
-                            </DropdownMenuItem>
                             <DropdownMenuSeparator />
-                            <DropdownMenuItem className="text-destructive">
+                            <DropdownMenuItem className="text-destructive" onClick={() => setDeleteTarget(teacher)}>
                               <Trash2 className="mr-2 h-4 w-4" /> Remove Teacher
                             </DropdownMenuItem>
                           </DropdownMenuContent>
@@ -507,6 +611,112 @@ export default function TeachersPage() {
       {/* View Detail Dialog */}
       <Dialog open={!!viewingTeacher} onOpenChange={(open) => !open && setViewingTeacher(null)}>
         {viewingTeacher && <TeacherDetailDialog teacher={viewingTeacher} />}
+      </Dialog>
+
+      {/* Edit Dialog */}
+      <Dialog open={!!editTarget} onOpenChange={(o) => { if (!o) { setEditTarget(null); setEditError("") } }}>
+        <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle style={{ fontFamily: "var(--font-heading)" }}>Edit Teacher</DialogTitle>
+            <DialogDescription>Update teacher information</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-4 py-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="flex flex-col gap-2">
+                <Label>Full Name</Label>
+                <Input value={editForm.name} onChange={e => setEditForm({ ...editForm, name: e.target.value })} />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label>Gender</Label>
+                <Select value={editForm.gender} onValueChange={v => setEditForm({ ...editForm, gender: v })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Male">Male</SelectItem>
+                    <SelectItem value="Female">Female</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="flex flex-col gap-2">
+                <Label>Email</Label>
+                <Input type="email" value={editForm.email} onChange={e => setEditForm({ ...editForm, email: e.target.value })} />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label>Phone</Label>
+                <Input type="tel" value={editForm.phone} onChange={e => setEditForm({ ...editForm, phone: e.target.value })} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="flex flex-col gap-2">
+                <Label>Qualification</Label>
+                <Input value={editForm.qualification} onChange={e => setEditForm({ ...editForm, qualification: e.target.value })} />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label>Years of Experience</Label>
+                <Input type="number" min={0} value={editForm.yearsOfExperience} onChange={e => setEditForm({ ...editForm, yearsOfExperience: e.target.value })} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="flex flex-col gap-2">
+                <Label>Department</Label>
+                <Input list="dept-edit-list" value={editForm.department} onChange={e => setEditForm({ ...editForm, department: e.target.value })} />
+                <datalist id="dept-edit-list">{departmentList.map(d => <option key={d} value={d} />)}</datalist>
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label>Join Date</Label>
+                <Input type="date" value={editForm.joinDate} onChange={e => setEditForm({ ...editForm, joinDate: e.target.value })} />
+              </div>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label>Monthly Salary (TSh)</Label>
+              <Input type="number" value={editForm.salary} onChange={e => setEditForm({ ...editForm, salary: e.target.value })} />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label>Status</Label>
+              <Select value={editForm.status} onValueChange={v => setEditForm({ ...editForm, status: v })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="active">Active</SelectItem>
+                  <SelectItem value="on_leave">On Leave</SelectItem>
+                  <SelectItem value="inactive">Inactive</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label>Subjects Taught</Label>
+              <div className="flex flex-wrap gap-2 rounded-md border border-border p-3">
+                {subjectsList.filter((s: any) => s.status === "active").map((sub: any) => (
+                  <label key={sub.id} className="flex items-center gap-1.5 cursor-pointer">
+                    <input type="checkbox" checked={editForm.subjects.includes(sub.id)} onChange={() => toggleSubject(editForm, setEditForm, sub.id)} />
+                    <span className="text-sm">{sub.name}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+            {editError && <p className="text-sm text-destructive">{editError}</p>}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditTarget(null)}>Cancel</Button>
+            <Button onClick={handleEdit} disabled={editLoading}>{editLoading ? "Saving..." : "Save Changes"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirm Dialog */}
+      <Dialog open={!!deleteTarget} onOpenChange={(o) => { if (!o) setDeleteTarget(null) }}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Remove Teacher</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to remove <strong>{deleteTarget?.name}</strong>? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteTarget(null)}>Cancel</Button>
+            <Button variant="destructive" onClick={handleDelete} disabled={deleteLoading}>{deleteLoading ? "Removing..." : "Remove"}</Button>
+          </DialogFooter>
+        </DialogContent>
       </Dialog>
     </>
   )

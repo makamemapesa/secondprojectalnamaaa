@@ -1,6 +1,8 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
+import { useUser } from "@/contexts/user-context"
 import { api, getResults } from "@/lib/api-client"
 import { exportCSV } from "@/lib/utils"
 import {
@@ -47,8 +49,13 @@ import {
 } from "@/components/ui/dialog"
 import { Progress } from "@/components/ui/progress"
 
-// Mock promotion data (used as fallback structure)
-
+// Movement types supported
+const MOVEMENT_TYPES = [
+  { value: "promotion",     label: "Promotion",     desc: "Move up to the next class" },
+  { value: "stream_change", label: "Stream Change",  desc: "Same level, different section (e.g. Form 1A → Form 1B)" },
+  { value: "repetition",   label: "Repetition",    desc: "Repeat the same class (fail / attendance)" },
+  { value: "demotion",     label: "Demotion",       desc: "Move down a class (school/parent decision)" },
+]
 
 const statusConfig = {
   eligible:   { label: "Eligible",   color: "bg-accent/15 text-accent border-accent/30",               icon: CheckCircle2,    iconColor: "text-accent" },
@@ -66,6 +73,12 @@ const gradeColor = (grade: string) => {
 }
 
 export default function PromotionsPage() {
+  const { user, loading: authLoading } = useUser()
+  const router = useRouter()
+  useEffect(() => {
+    if (!authLoading && user && !["super_admin", "admin"].includes(user.role)) router.replace("/dashboard")
+  }, [user, authLoading, router])
+
   const [promotionStudents, setPromotionStudents] = useState<any[]>([])
   const [classes, setClasses] = useState<any[]>([])
   const [searchQuery, setSearchQuery] = useState("")
@@ -73,29 +86,47 @@ export default function PromotionsPage() {
   const [statusFilter, setStatusFilter] = useState("all")
   const [selectedStudent, setSelectedStudent] = useState<any>(null)
   const [selectedNextClassId, setSelectedNextClassId] = useState("")
+  const [selectedMovementType, setSelectedMovementType] = useState("promotion")
+  const [movementReason, setMovementReason] = useState("")
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false)
   const [promoted, setPromoted] = useState<(string | number)[]>([])
   const [promoting, setPromoting] = useState(false)
+  const [bulkPromoting, setBulkPromoting] = useState(false)
 
   useEffect(() => {
+    if (authLoading || !user) return
+    if (!["super_admin", "admin"].includes(user.role)) return
     api.get("/api/classes/").then(r => setClasses(getResults(r.data))).catch(() => {})
+    loadStudents()
+  }, [user, authLoading])
+
+  const loadStudents = () => {
     api.get("/api/students/?page_size=500").then(r => {
       const students = getResults(r.data)
-      setPromotionStudents(students.map((s: any) => ({
-        id: String(s.id),
-        name: [s.firstName, s.lastName].filter(Boolean).join(" ") || s.name || "",
-        regNo: s.regNo,
-        currentClass: s.className || s.class || "",
-        nextClass: s.promotionClass || s.nextClass || "—",
-        average: s.average ?? 0,
-        grade: s.grade || "—",
-        attendance: s.attendance ?? 0,
-        feeStatus: s.feeStatus || "unknown",
-        status: s.promotionStatus || s.status || "review",
-      })))
+      setPromotionStudents(students.map((s: any) => {
+        const className = s.className || ""
+        const feeStatus = s.feeStatus || "unknown"
+        const status = s.status === "graduated" ? "graduated"
+          : s.status === "suspended" ? "repeat"
+          : feeStatus === "paid" ? "eligible"
+          : "review"
+        return {
+          id: String(s.id),
+          name: s.fullName || [s.firstName, s.lastName].filter(Boolean).join(" ") || "Unknown",
+          regNo: s.regNo || "",
+          currentClass: className,
+          currentClassId: s.studentClass,
+          average: 0,
+          grade: "—",
+          division: "—",
+          attendance: 0,
+          feeStatus,
+          status,
+        }
+      }))
     }).catch(() => {})
-  }, [])
+  }
 
   const filtered = promotionStudents.filter((s) => {
     const matchSearch =
@@ -116,38 +147,66 @@ export default function PromotionsPage() {
   const uniqueClasses = Array.from(new Set(promotionStudents.map((s) => s.currentClass))).sort()
 
   const handlePromote = () => {
+    if (!user || !["super_admin", "admin"].includes(user.role)) return
     if (!selectedStudent || !selectedNextClassId) return
     setPromoting(true)
-    api.post(`/api/students/${selectedStudent.id}/promote/`, { new_class: Number(selectedNextClassId) })
+    api.post(`/api/students/${selectedStudent.id}/promote/`, {
+      new_class: Number(selectedNextClassId),
+      movement_type: selectedMovementType,
+      reason: movementReason,
+    })
       .then(() => {
         setPromoted((prev) => [...prev, selectedStudent.id])
         setConfirmOpen(false)
         setSelectedStudent(null)
         setSelectedNextClassId("")
+        setSelectedMovementType("promotion")
+        setMovementReason("")
+        loadStudents()
       })
       .catch(() => {})
       .finally(() => setPromoting(false))
   }
 
   const handleBulkPromote = () => {
+    if (!user || !["super_admin", "admin"].includes(user.role)) return
     const eligibleStudents = promotionStudents.filter((s) => s.status === "eligible" && !promoted.includes(s.id))
+    // For bulk promote: find the next class dynamically by looking for the next level
+    // Tanzanian pattern: "Std 1" → "Std 2", "Form 1A" → "Form 2A", etc.
+    const getNextClass = (currentName: string) => {
+      // Match pattern: extract level number and increment it
+      const match = currentName.match(/^(.*?)(\d+)(\s*[A-Z]?)$/)
+      if (!match) return null
+      const prefix = match[1]  // e.g. "Std ", "Form "
+      const level  = parseInt(match[2]) + 1
+      const arm    = match[3]  // e.g. "A", "B", ""
+      const nextName = `${prefix}${level}${arm}`.trim()
+      return classes.find((c: any) => c.name === nextName) || null
+    }
     const promises = eligibleStudents.map((s) => {
-      const nextCls = classes.find((c) => c.id !== s.studentClassId)
-      const classId = nextCls?.id
-      if (!classId) return Promise.resolve()
-      return api.post(`/api/students/${s.id}/promote/`, { new_class: classId }).catch(() => {})
+      const nextCls = getNextClass(s.currentClass)
+      if (!nextCls) return Promise.resolve()
+      return api.post(`/api/students/${s.id}/promote/`, {
+        new_class: nextCls.id,
+        movement_type: "promotion",
+      }).catch(() => {})
     })
+    setBulkPromoting(true)
     Promise.all(promises).then(() => {
       setPromoted(eligibleStudents.map((s) => s.id))
       setBulkConfirmOpen(false)
-    })
+      loadStudents()
+    }).finally(() => setBulkPromoting(false))
   }
+
+  if (authLoading || !user) return null
+  if (!["super_admin", "admin"].includes(user.role)) return null
 
   return (
     <div className="flex flex-col gap-6 p-4 md:p-6">
       <DashboardHeader
         title="Student Promotions"
-        description="Review and process end-of-term student promotions for the 2025/2026 academic session."
+        description="Review and process end-of-year student class movements — promotions, stream changes, repetitions and demotions."
       />
 
       {/* Stats */}
@@ -360,26 +419,22 @@ export default function PromotionsPage() {
                         {isPromoted ? (
                           <Badge className="bg-accent/15 text-accent border border-accent/30 hover:bg-accent/20">
                             <CheckCircle2 className="mr-1 h-3 w-3" />
-                            Promoted
+                            Moved
                           </Badge>
-                        ) : student.status === "eligible" ? (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-7 gap-1 text-xs"
-                            onClick={() => { setSelectedStudent(student); setConfirmOpen(true) }}
-                          >
-                            <ArrowUpCircle className="h-3 w-3" />
-                            Promote
-                          </Button>
                         ) : student.status === "graduated" ? (
                           <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" disabled>
                             <GraduationCap className="h-3 w-3" />
                             Completed
                           </Button>
                         ) : (
-                          <Button size="sm" variant="outline" className="h-7 text-xs" disabled>
-                            Pending Review
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 gap-1 text-xs"
+                            onClick={() => { setSelectedStudent(student); setSelectedMovementType("promotion"); setConfirmOpen(true) }}
+                          >
+                            <ArrowUpCircle className="h-3 w-3" />
+                            Move
                           </Button>
                         )}
                       </TableCell>
@@ -392,36 +447,68 @@ export default function PromotionsPage() {
         </CardContent>
       </Card>
 
-      {/* Single promote dialog */}
-      <Dialog open={confirmOpen} onOpenChange={(o) => { setConfirmOpen(o); if (!o) setSelectedNextClassId("") }}>
+      {/* Single move dialog */}
+      <Dialog open={confirmOpen} onOpenChange={(o) => { setConfirmOpen(o); if (!o) { setSelectedNextClassId(""); setMovementReason("") } }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Confirm Promotion</DialogTitle>
+            <DialogTitle>Move Student</DialogTitle>
             <DialogDescription>
-              Select the new class for <strong>{selectedStudent?.name}</strong> (currently in{" "}
+              Change class assignment for <strong>{selectedStudent?.name}</strong> (currently in{" "}
               <strong>{selectedStudent?.currentClass}</strong>).
             </DialogDescription>
           </DialogHeader>
           {selectedStudent && (
             <div className="space-y-4">
+              {/* Movement Type */}
               <div className="flex flex-col gap-2">
-                <label className="text-sm font-medium">Promote to Class *</label>
-                <Select value={selectedNextClassId} onValueChange={setSelectedNextClassId}>
+                <label className="text-sm font-medium">Movement Type *</label>
+                <Select value={selectedMovementType} onValueChange={setSelectedMovementType}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Select new class" />
+                    <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {classes.filter((c) => c.name !== selectedStudent.currentClass).map((c) => (
-                      <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>
+                    {MOVEMENT_TYPES.map((m) => (
+                      <SelectItem key={m.value} value={m.value}>
+                        <div>
+                          <span className="font-medium">{m.label}</span>
+                          <span className="ml-2 text-xs text-muted-foreground">{m.desc}</span>
+                        </div>
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+              </div>
+              {/* Target Class */}
+              <div className="flex flex-col gap-2">
+                <label className="text-sm font-medium">Target Class *</label>
+                <Select value={selectedNextClassId} onValueChange={setSelectedNextClassId}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select target class" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {classes.map((c: any) => (
+                      <SelectItem key={c.id} value={String(c.id)}>
+                        {c.name}{c.name === selectedStudent?.currentClass ? " (current)" : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              {/* Reason */}
+              <div className="flex flex-col gap-2">
+                <label className="text-sm font-medium">Reason <span className="text-muted-foreground">(optional)</span></label>
+                <input
+                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                  placeholder="e.g. Failed end-of-term exams, Parent request..."
+                  value={movementReason}
+                  onChange={(e) => setMovementReason(e.target.value)}
+                />
               </div>
               <div className="rounded-lg border bg-muted/40 p-4 text-sm space-y-1">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Academic Average</span>
                   <span className={gradeColor(selectedStudent.grade)}>
-                    {selectedStudent.average.toFixed(1)}% — Grade {selectedStudent.grade}
+                    {selectedStudent.average > 0 ? `${selectedStudent.average.toFixed(1)}% — Grade ${selectedStudent.grade}` : "No results yet"}
                   </span>
                 </div>
                 <div className="flex justify-between">
@@ -435,7 +522,7 @@ export default function PromotionsPage() {
             <Button variant="outline" onClick={() => setConfirmOpen(false)}>Cancel</Button>
             <Button onClick={handlePromote} disabled={!selectedNextClassId || promoting}>
               <ArrowUpCircle className="mr-2 h-4 w-4" />
-              {promoting ? "Promoting..." : "Confirm Promotion"}
+              {promoting ? "Saving..." : "Confirm"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -468,9 +555,9 @@ export default function PromotionsPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setBulkConfirmOpen(false)}>Cancel</Button>
-            <Button onClick={handleBulkPromote}>
+            <Button onClick={handleBulkPromote} disabled={bulkPromoting}>
               <ArrowUpCircle className="mr-2 h-4 w-4" />
-              Promote {eligible} Students
+              {bulkPromoting ? "Promoting..." : `Promote ${eligible} Students`}
             </Button>
           </DialogFooter>
         </DialogContent>

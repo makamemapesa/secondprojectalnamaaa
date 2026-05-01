@@ -1,6 +1,8 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
+import { useRouter } from "next/navigation"
+import { useUser } from "@/contexts/user-context"
 import { api, getResults } from "@/lib/api-client"
 import {
   Search, AlertTriangle, Send, CheckCircle2, Clock, DollarSign, TrendingDown,
@@ -21,7 +23,7 @@ import {
   Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog"
 
-const fmt = (n: number) => `₦${(n ?? 0).toLocaleString()}`
+const fmt = (n: any) => `TSh ${(Number(n) || 0).toLocaleString()}`
 
 function overdueSeverity(days: number) {
   if (days >= 60) return { label: "Critical", class: "bg-destructive/10 text-destructive border-destructive/30" }
@@ -30,28 +32,74 @@ function overdueSeverity(days: number) {
 }
 
 export default function OutstandingPage() {
+  const { user, loading: authLoading } = useUser()
+  const router = useRouter()
+  useEffect(() => {
+    if (!authLoading && user && !["super_admin", "admin", "accountant"].includes(user.role)) router.replace("/dashboard")
+  }, [user, authLoading, router])
+
   const [outstanding, setOutstanding] = useState<any[]>([])
   const [search, setSearch] = useState("")
   const [classFilter, setClassFilter] = useState("all")
   const [reminded, setReminded] = useState<(number | string)[]>([])
   const [reminderTarget, setReminderTarget] = useState<any>(null)
+  const [sendingAll, setSendingAll] = useState(false)
+
+  const sendReminder = async (s: any) => {
+    if (!user || !["super_admin", "admin", "accountant"].includes(user.role)) return
+    const studentName = s.student_name || s.studentName || "Student"
+    const balance = s.balance ?? ((Number(s.totalFee) || 0) - (Number(s.amountPaid) || 0))
+    try {
+      await api.post("/api/notifications/", {
+        student_id: s.student_id || s.studentId || s.id,
+        title: `Fee Reminder — ${studentName}`,
+        message: `Outstanding balance of TSh ${Number(balance).toLocaleString()} for ${studentName} (${s.reg_no || s.regNo || ""}).`,
+        type: "warning",
+      })
+      setReminded(r => [...r, s.id])
+    } catch {}
+  }
+
+  const sendAllReminders = async () => {
+    setSendingAll(true)
+    for (const s of outstanding) {
+      if (!reminded.includes(s.id)) await sendReminder(s)
+    }
+    setSendingAll(false)
+  }
 
   useEffect(() => {
+    if (authLoading || !user) return
+    if (!["super_admin", "admin", "accountant"].includes(user.role)) return
     api.get("/api/fees/outstanding/").then(r => setOutstanding(getResults(r.data))).catch(() => {})
-  }, [])
+  }, [user, authLoading])
+
+  const uniqueClasses = useMemo(() =>
+    Array.from(new Set(outstanding.map(s => s.class_name || s.className || s.class || "").filter(Boolean))).sort() as string[]
+  , [outstanding])
 
   const filtered = outstanding.filter((s) => {
     const q = search.toLowerCase()
+    const studentName = s.student_name || s.studentName || ""
+    const regNo = s.reg_no || s.regNo || ""
+    const className = s.class_name || s.className || s.class || ""
     return (
-      (s.studentName.toLowerCase().includes(q) || s.regNo.toLowerCase().includes(q)) &&
-      (classFilter === "all" || (s.className || s.class || "").startsWith(classFilter))
+      (studentName.toLowerCase().includes(q) || regNo.toLowerCase().includes(q)) &&
+      (classFilter === "all" || className === classFilter)
     )
   })
 
-  const totalOwed    = outstanding.reduce((s, r) => s + (r.totalFee - r.amountPaid), 0)
+  const totalOwed    = outstanding.reduce((s, r) => s + ((Number(r.totalFee) || 0) - (Number(r.amountPaid) || 0)), 0)
   const totalStudents = outstanding.length
-  const critical      = outstanding.filter((s) => s.daysOverdue >= 60).length
-  const avgCollection = outstanding.length > 0 ? Math.round(outstanding.reduce((s, r) => s + ((r.amountPaid ?? 0) / (r.totalFee || 1)) * 100, 0) / outstanding.length) : 0
+  const critical      = outstanding.filter((s) => (s.days_overdue || s.daysOverdue || 0) >= 60).length
+  const avgCollection = outstanding.length > 0 ? Math.round(outstanding.reduce((s, r) => {
+    const paid = Number(r.amountPaid) || 0
+    const total = Number(r.totalFee) || 1
+    return s + (paid / total) * 100
+  }, 0) / outstanding.length) : 0
+
+  if (authLoading || !user) return null
+  if (!["super_admin", "admin", "accountant"].includes(user.role)) return null
 
   return (
     <div className="flex flex-col gap-6 p-4 md:p-6">
@@ -82,8 +130,8 @@ export default function OutstandingPage() {
               <CardTitle>Outstanding Balances</CardTitle>
               <CardDescription>Students with unpaid or partially paid fees</CardDescription>
             </div>
-            <Button size="sm" variant="outline" className="gap-1" onClick={() => setReminded(outstanding.map((s: any) => s.id))}>
-              <Send className="h-4 w-4" />Send All Reminders
+            <Button size="sm" variant="outline" className="gap-1" disabled={sendingAll} onClick={sendAllReminders}>
+              <Send className="h-4 w-4" />{sendingAll ? "Sending…" : "Send All Reminders"}
             </Button>
           </div>
           <div className="flex flex-col gap-2 pt-2 sm:flex-row">
@@ -95,8 +143,7 @@ export default function OutstandingPage() {
               <SelectTrigger className="w-full sm:w-36"><SelectValue placeholder="All Classes" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Classes</SelectItem>
-                <SelectItem value="JSS">JSS</SelectItem>
-                <SelectItem value="SS">SS</SelectItem>
+                {uniqueClasses.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
@@ -116,19 +163,27 @@ export default function OutstandingPage() {
             </TableHeader>
             <TableBody>
               {filtered.map((s) => {
-                const balance = s.totalFee - s.amountPaid
-                const pct = Math.round((s.amountPaid / s.totalFee) * 100)
-                const { label, class: cls } = overdueSeverity(s.daysOverdue)
+                const studentName = s.student_name || s.studentName || "Unknown"
+                const regNo = s.reg_no || s.regNo || ""
+                const className = s.class_name || s.className || s.class || ""
+                const balance = (Number(s.totalFee) || 0) - (Number(s.amountPaid) || 0)
+                const totalFee = Number(s.totalFee) || 1
+                const amountPaid = Number(s.amountPaid) || 0
+                const pct = Math.round((amountPaid / totalFee) * 100)
+                const daysOverdue = s.days_overdue || s.daysOverdue || 0
+                const { label, class: cls } = overdueSeverity(daysOverdue)
                 const sent = reminded.includes(s.id)
+                const lastPayment = s.last_payment || s.lastPayment || "Never"
+                
                 return (
                   <TableRow key={s.id}>
                     <TableCell>
                       <div>
-                        <p className="font-medium">{s.studentName}</p>
-                        <p className="text-xs font-mono text-muted-foreground">{s.regNo}</p>
+                        <p className="font-medium">{studentName}</p>
+                        <p className="text-xs font-mono text-muted-foreground">{regNo}</p>
                       </div>
                     </TableCell>
-                    <TableCell className="hidden sm:table-cell"><Badge variant="outline">{s.className || s.class}</Badge></TableCell>
+                    <TableCell className="hidden sm:table-cell"><Badge variant="outline">{className}</Badge></TableCell>
                     <TableCell className="font-semibold text-destructive">{fmt(balance)}</TableCell>
                     <TableCell className="hidden md:table-cell">
                       <div className="flex items-center gap-2 min-w-[100px]">
@@ -136,7 +191,7 @@ export default function OutstandingPage() {
                         <span className="text-xs text-muted-foreground">{pct}%</span>
                       </div>
                     </TableCell>
-                    <TableCell className="hidden lg:table-cell text-sm text-muted-foreground">{s.lastPayment}</TableCell>
+                    <TableCell className="hidden lg:table-cell text-sm text-muted-foreground">{lastPayment}</TableCell>
                     <TableCell className="hidden sm:table-cell">
                       <Badge variant="outline" className={cls}>{label}</Badge>
                     </TableCell>
@@ -144,7 +199,7 @@ export default function OutstandingPage() {
                       {sent ? (
                         <span className="flex items-center justify-end gap-1 text-xs text-accent"><CheckCircle2 className="h-3.5 w-3.5" />Sent</span>
                       ) : (
-                        <Button size="sm" variant="outline" className="gap-1 h-7 text-xs" onClick={() => { setReminderTarget(s); setReminded((r) => [...r, s.id]) }}>
+                        <Button size="sm" variant="outline" className="gap-1 h-7 text-xs" onClick={async () => { setReminderTarget(s); await sendReminder(s) }}>
                           <Send className="h-3 w-3" />Remind
                         </Button>
                       )}
@@ -157,14 +212,13 @@ export default function OutstandingPage() {
         </CardContent>
       </Card>
 
-      {/* Confirmation Dialog */}
       <Dialog open={!!reminderTarget} onOpenChange={(o) => { if (!o) setReminderTarget(null) }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Reminder Sent</DialogTitle>
+            <DialogTitle>Reminder Notification Created</DialogTitle>
             <DialogDescription>
-              A payment reminder has been sent to {reminderTarget?.studentName} ({reminderTarget?.regNo}) for an outstanding balance of{" "}
-              <strong>{reminderTarget ? fmt(reminderTarget.totalFee - reminderTarget.amountPaid) : ""}</strong>.
+              A fee reminder notification has been logged for {reminderTarget?.student_name || reminderTarget?.studentName} ({reminderTarget?.reg_no || reminderTarget?.regNo}) with an outstanding balance of{" "}
+              <strong>{reminderTarget ? fmt((Number(reminderTarget.totalFee) || 0) - (Number(reminderTarget.amountPaid) || 0)) : ""}</strong>.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

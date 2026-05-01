@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { api, getResults } from "@/lib/api-client"
+import { useUser } from "@/contexts/user-context"
 import {
   Bell, AlertTriangle, CheckCircle2, Info, CheckCheck, Trash2, BellOff,
 } from "lucide-react"
@@ -27,13 +28,21 @@ const typeBg = (type: Notif["type"]) => {
 }
 
 export default function NotificationsPage() {
+  const { user, loading: authLoading } = useUser()
+  const isAdmin = user?.role === "super_admin" || user?.role === "admin"
   const [notifications, setNotifications] = useState<Notif[]>([])
+  const [loading, setLoading] = useState(true)
   const [typeFilter, setTypeFilter] = useState("all")
   const [readFilter, setReadFilter] = useState("all")
 
   useEffect(() => {
-    api.get("/api/notifications/").then(r => setNotifications(getResults<Notif>(r.data))).catch(() => {})
-  }, [])
+    if (authLoading || !user) return
+    setLoading(true)
+    api.get("/api/notifications/")
+      .then(r => setNotifications(getResults<Notif>(r.data)))
+      .catch(() => {})
+      .finally(() => setLoading(false))
+  }, [user, authLoading])
 
   const unread = notifications.filter((n) => !n.read).length
 
@@ -45,18 +54,29 @@ export default function NotificationsPage() {
   })
 
   const markAll = () => {
+    if (!user) return
     api.post("/api/notifications/mark_all_read/").catch(() => {})
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
   }
   const markOne = (id: string | number) => {
+    if (!user) return
     api.patch(`/api/notifications/${id}/mark_read/`).catch(() => {})
     setNotifications((prev) => prev.map((n) => n.id === id ? { ...n, read: true } : n))
   }
-  const dismiss = (id: string | number) => setNotifications((prev) => prev.filter((n) => n.id !== id))
+  const dismiss = (id: string | number) => {
+    if (!user || !["super_admin", "admin"].includes(user.role)) return
+    api.delete(`/api/notifications/${id}/dismiss/`)
+      .then(() => setNotifications((prev) => prev.filter((n) => n.id !== id)))
+      .catch(() => {})
+  }
   const clearAll = () => {
+    if (!user || !["super_admin", "admin"].includes(user.role)) return
     api.delete("/api/notifications/clear_all/").catch(() => {})
     setNotifications([])
   }
+
+  if (authLoading || !user) return null
+
   return (
     <div className="flex flex-col gap-6 p-4 md:p-6">
       <DashboardHeader title="Notifications" description="Stay updated with system alerts, reminders and activity." />
@@ -95,9 +115,11 @@ export default function NotificationsPage() {
                   <CheckCheck className="h-4 w-4" />Mark All Read
                 </Button>
               )}
-              <Button variant="outline" size="sm" className="gap-1 text-destructive hover:text-destructive" onClick={clearAll}>
-                <Trash2 className="h-4 w-4" />Clear All
-              </Button>
+              {isAdmin && (
+                <Button variant="outline" size="sm" className="gap-1 text-destructive hover:text-destructive" onClick={clearAll}>
+                  <Trash2 className="h-4 w-4" />Clear All
+                </Button>
+              )}
             </div>
           </div>
           <div className="flex flex-col gap-2 pt-2 sm:flex-row">
@@ -121,7 +143,19 @@ export default function NotificationsPage() {
           </div>
         </CardHeader>
         <CardContent>
-          {filtered.length === 0 ? (
+          {loading ? (
+            <div className="space-y-3">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="flex items-start gap-3 rounded-lg border p-4 animate-pulse">
+                  <div className="mt-0.5 h-5 w-5 rounded-full bg-muted shrink-0" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-4 w-1/3 rounded bg-muted" />
+                    <div className="h-3 w-2/3 rounded bg-muted" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : filtered.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-12 text-center text-muted-foreground">
               <BellOff className="h-8 w-8" />
               <p className="text-sm">No notifications to display</p>
@@ -144,9 +178,11 @@ export default function NotificationsPage() {
                           <CheckCheck className="h-3 w-3" />Mark read
                         </Button>
                       )}
-                      <Button variant="ghost" size="sm" className="h-6 px-2 text-xs text-destructive hover:text-destructive gap-1 ml-auto" onClick={() => dismiss(n.id)}>
-                        <Trash2 className="h-3 w-3" />Dismiss
-                      </Button>
+                      {isAdmin && (
+                        <Button variant="ghost" size="sm" className="h-6 px-2 text-xs text-destructive hover:text-destructive gap-1 ml-auto" onClick={() => dismiss(n.id)}>
+                          <Trash2 className="h-3 w-3" />Dismiss
+                        </Button>
+                      )}
                     </div>
                   </div>
                 </div>
