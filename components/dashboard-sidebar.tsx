@@ -151,6 +151,7 @@ export function DashboardSidebar() {
       teacher: "Teacher",
       accountant: "Accountant",
       parent: "Parent",
+      staff: "Staff",
     }
     return roleMap[user.role] || user.role
   }

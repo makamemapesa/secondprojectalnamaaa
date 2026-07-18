@@ -51,8 +51,8 @@ export default function LoginPage() {
               F
             </div>
             <div>
-              <h1 className="text-xl font-bold" style={{ fontFamily: "var(--font-heading)" }}>FISS</h1>
-              <p className="text-xs text-primary-foreground/70">Farukaktas Integrated School System</p>
+              <h1 className="text-xl font-bold" style={{ fontFamily: "var(--font-heading)" }}>AL NAMAA</h1>
+              <p className="text-xs text-primary-foreground/70">AL NAMAA ACADEMY</p>
             </div>
           </div>
 
@@ -82,7 +82,7 @@ export default function LoginPage() {
           </div>
 
           <p className="text-xs text-primary-foreground/40">
-            Farukaktas Integrated School System. All rights reserved.
+            AL NAMAA ACADEMY. All rights reserved.
           </p>
         </div>
 
@@ -100,8 +100,8 @@ export default function LoginPage() {
               F
             </div>
             <div>
-              <h1 className="text-lg font-bold text-foreground" style={{ fontFamily: "var(--font-heading)" }}>FISS</h1>
-              <p className="text-xs text-muted-foreground">Farukaktas Integrated School System</p>
+              <h1 className="text-lg font-bold text-foreground" style={{ fontFamily: "var(--font-heading)" }}>AL NAMAA</h1>
+              <p className="text-xs text-muted-foreground">AL NAMAA ACADEMY</p>
             </div>
           </div>
 
@@ -125,7 +125,7 @@ export default function LoginPage() {
                   id="email"
                   ref={emailRef}
                   type="text"
-                  placeholder="admin@farukaktas.edu"
+                  placeholder="admin@alnamaa.edu"
                   className="pl-10 bg-card"
                   required
                 />
@@ -181,7 +181,7 @@ export default function LoginPage() {
           <div className="mt-8 rounded-lg border border-border bg-secondary/50 p-4">
             <p className="text-xs font-medium text-muted-foreground mb-2">Demo Credentials</p>
             <div className="flex flex-col gap-1 text-xs text-muted-foreground">
-              <span>Email: admin@farukaktas.edu</span>
+              <span>Email: admin@alnamaa.edu</span>
               <span>Password: admin123</span>
             </div>
           </div>

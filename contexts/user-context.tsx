@@ -5,7 +5,7 @@ import { api } from "@/lib/api-client"
 import { isAuthenticated, clearTokens } from "@/lib/auth"
 import { useRouter } from "next/navigation"
 
-export type UserRole = "super_admin" | "admin" | "teacher" | "accountant" | "parent"
+export type UserRole = "super_admin" | "admin" | "teacher" | "accountant" | "parent" | "staff"
 
 export interface UserProfile {
   id: number

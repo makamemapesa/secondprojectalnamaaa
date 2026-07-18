@@ -170,10 +170,10 @@ export default function FundraisersPage() {
       >
         <div className="mx-auto max-w-7xl px-6 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-3 group">
-            <Image src="/farouk-logo.jpeg" alt="FAMS" width={36} height={36}
+            <Image src="/farouk-logo.jpeg" alt="AL NAMAA ACADEMY" width={36} height={36}
               className="rounded-lg object-cover ring-1 ring-white/10 group-hover:ring-accent/50 transition-all duration-300" />
             <div className="hidden sm:block">
-              <p className="text-[13px] font-bold text-white leading-tight">Faruk Aktas Muslim School</p>
+              <p className="text-[13px] font-bold text-white leading-tight">AL NAMAA ACADEMY</p>
               <p className="text-[10px] text-white/35 tracking-[0.15em] uppercase">Zanzibar • Expect Success</p>
             </div>
           </Link>
@@ -211,7 +211,7 @@ export default function FundraisersPage() {
           </h1>
           <p className="text-[14px] text-white/50 max-w-xl leading-relaxed">
             Every donation — big or small — brings us closer to providing quality education,
-            safe facilities, and a better future for every child at FAMS.
+            safe facilities, and a better future for every child at AL NAMAA.
           </p>
         </div>
       </section>
@@ -429,10 +429,10 @@ export default function FundraisersPage() {
       <footer className="py-6" style={{ background: "oklch(0.10 0.03 250)" }}>
         <div className="mx-auto max-w-7xl px-6 flex flex-col md:flex-row items-center justify-between gap-5">
           <div className="flex items-center gap-3">
-            <Image src="/farouk-logo.jpeg" alt="FAMS" width={34} height={34}
+            <Image src="/farouk-logo.jpeg" alt="AL NAMAA ACADEMY" width={34} height={34}
               className="rounded-lg object-cover ring-1 ring-white/10" />
             <div>
-              <p className="text-[13px] font-bold text-white leading-tight">Faruk Aktas Muslim School</p>
+              <p className="text-[13px] font-bold text-white leading-tight">AL NAMAA ACADEMY</p>
               <p className="text-[10px] text-white/35 mt-0.5">Kisauni, Zanzibar • Est. 2020</p>
             </div>
           </div>
@@ -445,7 +445,7 @@ export default function FundraisersPage() {
             ))}
           </div>
           <p className="text-[11px] text-white/20">
-            © {new Date().getFullYear()} Faruk Aktas Muslim School
+            © {new Date().getFullYear()} AL NAMAA ACADEMY
           </p>
         </div>
       </footer>

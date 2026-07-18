@@ -141,11 +141,11 @@ export default function HomePage() {
         <div className="mx-auto max-w-7xl px-6 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-3 group">
             <Image
-              src="/farouk-logo.jpeg" alt="FAMS" width={36} height={36}
+              src="/farouk-logo.jpeg" alt="AL NAMAA ACADEMY" width={36} height={36}
               className="rounded-lg object-cover ring-1 ring-white/10 group-hover:ring-accent/50 transition-all duration-300"
             />
             <div className="hidden sm:block">
-              <p className="text-[13px] font-bold text-white leading-tight">Faruk Aktas Muslim School</p>
+              <p className="text-[13px] font-bold text-white leading-tight">AL NAMAA ACADEMY</p>
               <p className="text-[10px] text-white/35 tracking-[0.15em] uppercase">Zanzibar &bull; Expect Success</p>
             </div>
           </Link>
@@ -242,8 +242,7 @@ export default function HomePage() {
             {/* Headline */}
             <h1 className="hero-anim-2 font-black text-white leading-[1.04] tracking-tight"
               style={{ fontSize: "clamp(2.6rem, 5.5vw, 4.8rem)", fontFamily: "var(--font-heading)" }}>
-              FARUK AKTAS<br />
-              <span className="text-accent">MUSLIM</span>&nbsp;SCHOOL
+              AL NAMAA ACADEMY
             </h1>
 
             <p className="hero-anim-3 mt-3.5 text-[11px] font-bold text-white/30 tracking-[0.45em] uppercase">
@@ -298,7 +297,7 @@ export default function HomePage() {
               {videoPlaying ? (
                 <iframe
                   src="https://www.youtube.com/embed/0t9kQG1Dqv0?rel=0&modestbranding=1&color=white&autoplay=1"
-                  title="Faruk Aktas Muslim School — Campus Tour"
+                  title="AL NAMAA ACADEMY — Campus Tour"
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                   allowFullScreen
                   className="absolute inset-0 w-full h-full"
@@ -329,7 +328,7 @@ export default function HomePage() {
               )}
             </div>
             <p className="text-[11px] text-white/30 text-center tracking-[0.12em] uppercase">
-              Campus Tour &mdash; Faruk Aktas Muslim School
+              Campus Tour &mdash; AL NAMAA ACADEMY
             </p>
           </div>
 
@@ -381,7 +380,7 @@ export default function HomePage() {
               </h2>
               <div className="mt-6 space-y-4">
                 <p className="text-muted-foreground leading-[1.8] text-[15px]">
-                  Located in Kisauni, West &ldquo;B&rdquo; District, Zanzibar, Faruk Aktas Muslim School
+                  Located in Kisauni, West &ldquo;B&rdquo; District, Zanzibar, AL NAMAA ACADEMY
                   delivers high-quality education grounded in Islamic values. Our model
                   combines rigorous academics with moral and spiritual development.
                 </p>
@@ -598,7 +597,7 @@ export default function HomePage() {
             </div>
             <div className="reveal-right flex flex-col gap-4 lg:pb-1">
               <p className="text-[15px] text-muted-foreground leading-[1.8]">
-                Faruk Aktas Muslim School stands apart through its unique integration of
+                AL NAMAA ACADEMY stands apart through its unique integration of
                 Islamic moral education with internationally-recognised academic standards.
               </p>
               <div className="inline-flex items-center gap-3 px-4 py-3 rounded-xl bg-secondary border border-border w-fit">
@@ -748,7 +747,7 @@ export default function HomePage() {
                   Admissions Open<br />for 2026/2027
                 </h2>
                 <p className="mt-4 text-white/80 text-[14px] leading-[1.75]">
-                  Secure your child&apos;s place at Faruk Aktas Muslim School. Applications
+                  Secure your child&apos;s place at AL NAMAA ACADEMY. Applications
                   are now being accepted for all three educational levels.
                 </p>
               </div>
@@ -1058,7 +1057,7 @@ export default function HomePage() {
                 <Image src="/farouk-logo.jpeg" alt="FAMS" width={42} height={42}
                   className="rounded-xl object-cover ring-1 ring-white/10" />
                 <div>
-                  <p className="text-[13px] font-bold text-white leading-tight">Faruk Aktas Muslim School</p>
+                  <p className="text-[13px] font-bold text-white leading-tight">AL NAMAA ACADEMY</p>
                   <p className="text-[10px] text-white/35 mt-0.5">Kisauni, Zanzibar &bull; Est. 2020</p>
                 </div>
               </div>
@@ -1126,7 +1125,7 @@ export default function HomePage() {
 
           <div className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-3">
             <p className="text-[11px] text-white/20">
-              &copy; 2026 Faruk Aktas Muslim School. All rights reserved.
+              &copy; 2026 AL NAMAA ACADEMY. All rights reserved.
             </p>
             <p className="text-[11px] font-black text-white/15 tracking-[0.3em] uppercase">
               &ldquo;Expect Success&rdquo;

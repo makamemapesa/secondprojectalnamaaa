@@ -135,6 +135,9 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (authLoading || !user) return
+    // Fetch only if user has a role that can access dashboard data
+    if (user.role === "parent" || user.role === "staff") return
+
     api.get("/api/dashboard/stats/").then(r => setStatsData(prev => ({ ...prev, ...r.data }))).catch(() => {})
     api.get("/api/students/?page_size=5").then(r => setRecentStudents(getResults(r.data))).catch(() => {})
     api.get("/api/fees/payments/?page_size=5").then(r => setRecentPayments(getResults(r.data))).catch(() => {})

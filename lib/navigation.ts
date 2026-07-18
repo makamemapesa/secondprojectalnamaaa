@@ -17,7 +17,7 @@ import {
   Target,
 } from "lucide-react"
 
-export type UserRole = "super_admin" | "admin" | "teacher" | "accountant" | "parent"
+export type UserRole = "super_admin" | "admin" | "teacher" | "accountant" | "parent" | "staff"
 
 export interface NavItem {
   label: string

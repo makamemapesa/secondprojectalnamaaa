@@ -29,7 +29,7 @@ const typeBg = (type: Notif["type"]) => {
 
 export default function NotificationsPage() {
   const { user, loading: authLoading } = useUser()
-  const isAdmin = user?.role === "super_admin" || user?.role === "admin"
+  const isAdmin = user?.role === "super_admin" || user?.role === "admin" || user?.role === "staff"
   const [notifications, setNotifications] = useState<Notif[]>([])
   const [loading, setLoading] = useState(true)
   const [typeFilter, setTypeFilter] = useState("all")

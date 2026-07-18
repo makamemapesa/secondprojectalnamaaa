@@ -119,7 +119,7 @@ export default function AdmissionsPage() {
       setApplicants(getResults(a.data))
       setWindows(getResults(w.data))
       setClasses(getResults(c.data))
-      setStaffList(getResults(u.data).filter((u: any) => ["super_admin", "admin", "teacher"].includes(u.role)))
+      setStaffList(getResults(u.data).filter((u: any) => ["super_admin", "admin", "teacher", "staff"].includes(u.role)))
     }).catch(() => {}).finally(() => setLoading(false))
   }, [])
 

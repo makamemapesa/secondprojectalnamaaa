@@ -83,22 +83,24 @@ const roleIcons: Record<string, React.ElementType> = {
   parent: UsersIcon,
 }
 
-const roleColors: Record<string, string> = {
-  super_admin: "bg-primary/10 text-primary",
-  admin: "bg-accent/10 text-accent",
-  teacher: "bg-chart-3/10 text-chart-3",
-  accountant: "bg-chart-4/10 text-chart-4",
-  parent: "bg-chart-5/10 text-chart-5",
-  "Teacher": "bg-chart-3/10 text-chart-3",
-  "Accountant": "bg-chart-4/10 text-chart-4",
-  "Parent": "bg-chart-5/10 text-chart-5",
-}
+  const roleColors: Record<string, string> = {
+    super_admin: "bg-primary/10 text-primary",
+    admin: "bg-accent/10 text-accent",
+    teacher: "bg-chart-3/10 text-chart-3",
+    accountant: "bg-chart-4/10 text-chart-4",
+    parent: "bg-chart-5/10 text-chart-5",
+    staff: "bg-blue-500/10 text-blue-700", // New color for staff
+    "Teacher": "bg-chart-3/10 text-chart-3",
+    "Accountant": "bg-chart-4/10 text-chart-4",
+    "Parent": "bg-chart-5/10 text-chart-5",
+    "Staff": "bg-blue-500/10 text-blue-700",
+  }
 
 export default function UsersPage() {
   const { user, loading: authLoading } = useUser()
   const router = useRouter()
   useEffect(() => {
-    if (!authLoading && user && user.role !== "super_admin") router.replace("/dashboard")
+    if (!authLoading && user && user.role !== "super_admin" && user.role !== "admin") router.replace("/dashboard")
   }, [user, authLoading, router])
 
   const [searchQuery, setSearchQuery] = useState("")
@@ -208,6 +210,7 @@ export default function UsersPage() {
     teacher: usersData.filter((u) => u.role === "teacher").length,
     accountant: usersData.filter((u) => u.role === "accountant").length,
     parent: usersData.filter((u) => u.role === "parent").length,
+    staff: usersData.filter((u) => u.role === "staff").length,
   }
 
   // --- CRUD HANDLERS ---
@@ -460,6 +463,7 @@ export default function UsersPage() {
             { role: "Teachers", count: roleCounts.teacher, icon: GraduationCap, color: "bg-chart-3/10 text-chart-3" },
             { role: "Accountants", count: roleCounts.accountant, icon: Calculator, color: "bg-chart-4/10 text-chart-4" },
             { role: "Parents", count: roleCounts.parent, icon: UsersIcon, color: "bg-chart-5/10 text-chart-5" },
+            { role: "Staff", count: roleCounts.staff, icon: UsersIcon, color: "bg-blue-500/10 text-blue-700" },
           ].map((item) => (
             <Card key={item.role} className="cursor-pointer hover:border-primary/20 transition-colors">
               <CardContent className="p-4 flex flex-col items-center text-center gap-2">
@@ -541,6 +545,7 @@ export default function UsersPage() {
                           <SelectItem value="teacher">Teacher</SelectItem>
                           <SelectItem value="accountant">Accountant</SelectItem>
                           <SelectItem value="parent">Parent</SelectItem>
+                          <SelectItem value="staff">Staff</SelectItem>
                         </SelectContent>
                       </Select>
                       {addFieldErrors.role && <p className="text-xs text-destructive">{addFieldErrors.role}</p>}
@@ -592,6 +597,7 @@ export default function UsersPage() {
                   <SelectItem value="teacher">Teacher</SelectItem>
                   <SelectItem value="accountant">Accountant</SelectItem>
                   <SelectItem value="parent">Parent</SelectItem>
+                  <SelectItem value="staff">Staff</SelectItem>
                 </SelectContent>
               </Select>
             </div>

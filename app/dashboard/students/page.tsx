@@ -125,7 +125,10 @@ export default function StudentsPage() {
   // Edit — navigate to dedicated edit page
   const isAdminRole = user?.role === "super_admin" || user?.role === "admin"
   const router = useRouter()
-  const openEdit = (s: any) => router.push(`/dashboard/students/edit/${s.id}`)
+   const openEdit = (s: any) => {
+    if (user?.role === "staff") return // Staff cannot edit student details
+    router.push(`/dashboard/students/edit/${s.id}`)
+  }
 
   const openDelete = (s: any) => { setDeleteStudent(s); setDeleteOpen(true) }
 

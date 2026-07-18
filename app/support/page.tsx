@@ -86,11 +86,11 @@ export default function SupportPage() {
         <div className="mx-auto max-w-7xl px-6 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-3 group">
             <Image
-              src="/farouk-logo.jpeg" alt="FAMS" width={36} height={36}
+              src="/farouk-logo.jpeg" alt="AL NAMAA ACADEMY" width={36} height={36}
               className="rounded-lg object-cover ring-1 ring-white/10 group-hover:ring-accent/50 transition-all duration-300"
             />
             <div className="hidden sm:block">
-              <p className="text-[13px] font-bold text-white leading-tight">Faruk Aktas Muslim School</p>
+              <p className="text-[13px] font-bold text-white leading-tight">AL NAMAA ACADEMY</p>
               <p className="text-[10px] text-white/35 tracking-[0.15em] uppercase">Zanzibar &bull; Expect Success</p>
             </div>
           </Link>
@@ -156,11 +156,11 @@ export default function SupportPage() {
               <span className="text-accent">Compassion</span>
             </h1>
             <p className="hero-anim-3 mt-3 text-[12px] font-bold text-white/30 tracking-[0.4em] uppercase">
-              Building Every Child&rsquo;s Future &mdash; Faruk Aktas Muslim School
+              Building Every Child&rsquo;s Future &mdash; AL NAMAA ACADEMY
             </p>
 
             <p className="hero-anim-4 mt-8 text-[16px] text-white/60 leading-[1.85] max-w-[620px]">
-              Faruk Aktas Muslim School is firmly committed to providing inclusive, high-quality, and
+              AL NAMAA ACADEMY is firmly committed to providing inclusive, high-quality, and
               values-based education to all children, regardless of their social or economic challenges.
               Every child has the right to education &mdash; and we make that a reality every single day.
             </p>

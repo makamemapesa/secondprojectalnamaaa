@@ -130,7 +130,7 @@ export default function FundraisersManagementPage() {
   const [deleteError, setDeleteError]   = useState("")
 
   useEffect(() => {
-    if (!authLoading && user && !["super_admin", "admin"].includes(user.role))
+    if (!authLoading && user && !["super_admin", "admin", "staff"].includes(user.role))
       router.replace("/dashboard")
   }, [user, authLoading, router])
 

@@ -45,7 +45,7 @@ export default function AuditPage() {
   const { user, loading: authLoading } = useUser()
   const router = useRouter()
   useEffect(() => {
-    if (!authLoading && user && user.role !== "super_admin") router.replace("/dashboard")
+    if (!authLoading && user && user.role !== "super_admin" && user.role !== "admin") router.replace("/dashboard")
   }, [user, authLoading, router])
 
   const [auditLogs, setAuditLogs] = useState<any[]>([])

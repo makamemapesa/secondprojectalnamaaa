@@ -15,9 +15,9 @@ const spaceGrotesk = Space_Grotesk({
 })
 
 export const metadata: Metadata = {
-  title: 'FISS - Farukaktas Integrated School System',
-  description: 'A secure, scalable, and user-friendly School Management System for Farukaktas School. Manage student records, academic performance, examinations, and fee payments.',
-  keywords: ['school management', 'student records', 'academic performance', 'FISS', 'Farukaktas'],
+  title: 'AL NAMAA ACADEMY - School Management System',
+  description: 'AL NAMAA ACADEMY - secure, scalable school management system for student records, exams, and fees.',
+  keywords: ['school management', 'student records', 'academic performance', 'AL NAMAA', 'academy'],
 }
 
 export const viewport: Viewport = {

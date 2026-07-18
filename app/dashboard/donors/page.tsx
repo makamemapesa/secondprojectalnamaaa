@@ -67,7 +67,7 @@ export default function DonorsPage() {
   const { user, loading: authLoading } = useUser()
   const router = useRouter()
   useEffect(() => {
-    if (!authLoading && user && !["super_admin", "admin"].includes(user.role)) router.replace("/dashboard")
+    if (!authLoading && user && !["super_admin", "admin", "accountant"].includes(user.role)) router.replace("/dashboard")
   }, [user, authLoading, router])
 
   const [donors, setDonors] = useState<any[]>([])
@@ -146,7 +146,7 @@ export default function DonorsPage() {
       .finally(() => setDeleting(false))
   }
   if (authLoading || !user) return null
-  if (!["super_admin", "admin"].includes(user.role)) return null
+  if (!["super_admin", "admin", "accountant"].includes(user.role)) return null
   return (
     <div className="flex flex-col gap-6 p-4 md:p-6">
       <DashboardHeader title="Donors & Sponsors" description="Manage all donors and scholarship sponsors supporting FISS students." />

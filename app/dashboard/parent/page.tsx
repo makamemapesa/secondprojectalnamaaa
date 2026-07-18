@@ -248,7 +248,11 @@ function ParentPortalContent() {
   }
 
   if (authLoading || !user) return null
-  if (user.role !== "parent") { router.replace("/dashboard"); return null }
+  // Staff (super_admin, admin, teacher, accountant) can view a parent account
+  // if (user.role !== "parent") { router.replace("/dashboard"); return null }
+  const canView = user.role === "parent" || ["super_admin", "admin", "teacher", "accountant"].includes(user.role)
+  if (!canView) { router.replace("/dashboard"); return null }
+
 
   return (
     <>

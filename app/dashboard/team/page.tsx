@@ -133,7 +133,7 @@ export default function TeamManagementPage() {
   const router = useRouter()
 
   useEffect(() => {
-    if (!authLoading && user && !["super_admin", "admin"].includes(user.role)) {
+    if (!authLoading && user && !["super_admin", "admin", "staff"].includes(user.role)) {
       router.replace("/dashboard")
     }
   }, [user, authLoading, router])
@@ -325,7 +325,7 @@ export default function TeamManagementPage() {
   })
 
   if (authLoading || !user) return null
-  if (!["super_admin", "admin"].includes(user.role)) return null
+  if (!["super_admin", "admin", "staff"].includes(user.role)) return null
 
   return (
     <div className="flex flex-col gap-6 p-4 md:p-6">

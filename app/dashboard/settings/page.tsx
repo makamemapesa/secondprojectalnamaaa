@@ -34,7 +34,7 @@ export default function SettingsPage() {
   const { user, loading: authLoading } = useUser()
   const router = useRouter()
   useEffect(() => {
-    if (!authLoading && user && !["super_admin", "admin"].includes(user.role)) router.replace("/dashboard")
+    if (!authLoading && user && !["super_admin", "admin", "staff"].includes(user.role)) router.replace("/dashboard")
   }, [user, authLoading, router])
 
   const [saved, setSaved] = useState<string | null>(null)
@@ -157,7 +157,7 @@ export default function SettingsPage() {
   }
 
   if (authLoading || !user) return null
-  if (!["super_admin", "admin"].includes(user.role)) return null
+  if (!["super_admin", "admin", "staff"].includes(user.role)) return null
 
   return (
     <div className="flex flex-col gap-6 p-4 md:p-6">
